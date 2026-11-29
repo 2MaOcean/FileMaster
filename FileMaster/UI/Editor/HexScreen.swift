@@ -28,42 +28,7 @@ struct HexScreen: View {
         NavigationView {
             Group {
                 if let data {
-                    VStack(spacing: 0) {
-                        if truncated || isDirty {
-                            HStack {
-                                if truncated {
-                                    Text("仅前 \(ByteCountFormatter.string(fromByteCount: Int64(maxBytes), countStyle: .file))（共 \(ByteCountFormatter.string(fromByteCount: totalFileSize, countStyle: .file))）")
-                                        .font(.caption).foregroundColor(.orange)
-                                }
-                                if isDirty {
-                                    Text("● 已修改（未保存）").font(.caption).foregroundColor(.red)
-                                }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                        }
-                        tools
-                        ScrollViewReader { proxy in
-                            ScrollView {
-                                LazyVStack(alignment: .leading, spacing: 1) {
-                                    let totalLines = (data.count + 15) / 16
-                                    ForEach(0..<totalLines, id: \.self) { line in
-                                        hexRow(line, in: data)
-                                            .id(line)
-                                    }
-                                }
-                                .padding()
-                                .font(.system(size: 11, design: .monospaced))
-                            }
-                            .onChange(of: lastFound) { target in
-                                if let target {
-                                    proxy.scrollTo(target / 16, anchor: .middle)
-                                }
-                            }
-                        }
-                    }
-                    .onTapGesture { }
+                    dataContent(data)
                 } else {
                     ProgressView()
                 }
@@ -93,6 +58,50 @@ struct HexScreen: View {
             .onAppear { load() }
         }
         .navigationViewStyle(.stack)
+    }
+
+    @ViewBuilder
+    private func dataContent(_ data: Data) -> some View {
+        VStack(spacing: 0) {
+            if truncated || isDirty {
+                HStack {
+                    if truncated {
+                        Text("仅前 \(ByteCountFormatter.string(fromByteCount: Int64(maxBytes), countStyle: .file))（共 \(ByteCountFormatter.string(fromByteCount: totalFileSize, countStyle: .file))）")
+                            .font(.caption).foregroundColor(.orange)
+                    }
+                    if isDirty {
+                        Text("● 已修改（未保存）").font(.caption).foregroundColor(.red)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+            tools
+            hexList(data)
+        }
+        .onTapGesture { }
+    }
+
+    private func hexList(_ data: Data) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    let totalLines = (data.count + 15) / 16
+                    ForEach(0..<totalLines, id: \.self) { line in
+                        hexRow(line, in: data)
+                            .id(line)
+                    }
+                }
+                .padding()
+                .font(.system(size: 11, design: .monospaced))
+            }
+            .onChange(of: lastFound) { target in
+                if let target {
+                    proxy.scrollTo(target / 16, anchor: .middle)
+                }
+            }
+        }
     }
 
     private var tools: some View {
