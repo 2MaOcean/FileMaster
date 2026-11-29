@@ -98,7 +98,7 @@ struct HexScreen: View {
             }
             .onChange(of: lastFound, perform: { target in
                 if let target {
-                    proxy.scrollTo(target / 16, anchor: .middle)
+                    proxy.scrollTo(target / 16, anchor: .center)
                 }
             })
         }
