@@ -96,11 +96,11 @@ struct HexScreen: View {
                 .padding()
                 .font(.system(size: 11, design: .monospaced))
             }
-            .onChange(of: lastFound) { target in
+            .onChange(of: lastFound, perform: { target in
                 if let target {
                     proxy.scrollTo(target / 16, anchor: .middle)
                 }
-            }
+            })
         }
     }
 
