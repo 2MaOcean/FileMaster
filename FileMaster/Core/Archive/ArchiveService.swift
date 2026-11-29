@@ -38,7 +38,12 @@ enum Gzip {
 
     /// raw deflate 解码（COMPRESSION_ZLIB 即 raw deflate，无 zlib 头）
     static func inflate(_ input: Data, sizeHint: Int = 0) throws -> Data {
-        var stream = compression_stream(dst_size: 0, src_ptr: nil, dst_ptr: nil, state: nil)
+        var stream = compression_stream(
+            dst_ptr: UnsafeMutablePointer<UInt8>(bitPattern: 0)!,
+            dst_size: 0,
+            src_ptr: UnsafePointer<UInt8>(bitPattern: 0)!,
+            src_size: 0,
+            state: nil)
         guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
             throw GzipError.initFailed
         }
@@ -48,7 +53,12 @@ enum Gzip {
 
     /// raw deflate 压缩
     static func deflate(_ input: Data) throws -> Data {
-        var stream = compression_stream(dst_size: 0, src_ptr: nil, dst_ptr: nil, state: nil)
+        var stream = compression_stream(
+            dst_ptr: UnsafeMutablePointer<UInt8>(bitPattern: 0)!,
+            dst_size: 0,
+            src_ptr: UnsafePointer<UInt8>(bitPattern: 0)!,
+            src_size: 0,
+            state: nil)
         guard compression_stream_init(&stream, COMPRESSION_STREAM_ENCODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
             throw GzipError.initFailed
         }
@@ -95,7 +105,7 @@ enum Gzip {
                         throw GzipError.streamFailed(-2) // 输入提前截断
                     }
                 default:
-                    throw GzipError.streamFailed(Int(status))
+                    throw GzipError.streamFailed(Int(status.rawValue))
                 }
             }
             return output

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Combine
 
 enum SortField: String, CaseIterable, Identifiable {
@@ -166,6 +167,16 @@ final class FileBrowserModel: ObservableObject {
         return list.map { makeItem(url: $0, isDirectoryHint: nil) }
     }
 
+    nonisolated private static func userName(_ uid: Int) -> String? {
+        guard let pw = getpwuid(uid_t(uid)) else { return nil }
+        return String(cString: pw.pointee.pw_name)
+    }
+
+    nonisolated private static func groupName(_ gid: Int) -> String? {
+        guard let gr = getgrgid(gid_t(gid)) else { return nil }
+        return String(cString: gr.pointee.gr_name)
+    }
+
     nonisolated static func makeItem(url: URL, isDirectoryHint: Bool?) -> FileItem {
         let fm = FileManager.default
         var isDir: ObjCBool = false
@@ -180,8 +191,10 @@ final class FileBrowserModel: ObservableObject {
             size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             date = attrs[.modificationDate] as? Date
             mode = (attrs[.posixPermissions] as? NSNumber)?.uint16Value ?? 0
-            owner = attrs[FileAttributeKey.ownerAccountName] as? String ?? ""
-            group = attrs[FileAttributeKey.groupAccountName] as? String ?? ""
+            let uid = (attrs[.ownerAccountID] as? NSNumber)?.intValue ?? -1
+            let gid = (attrs[.groupAccountID] as? NSNumber)?.intValue ?? -1
+            owner = uid >= 0 ? (userName(uid) ?? String(uid)) : ""
+            group = gid >= 0 ? (groupName(gid) ?? String(gid)) : ""
         }
         return FileItem(url: url, isDirectory: isDirectory, size: size,
                         modificationDate: date, permissions: mode,
