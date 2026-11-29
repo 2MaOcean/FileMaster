@@ -1,0 +1,51 @@
+name: FileMaster
+options:
+  bundleIdPrefix: io.filemaster
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "15.0"
+
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    from: "0.9.19"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    # 产物不做常规签名；ipa 由 TrollStore 安装（TrollStore 通道）或
+    # 在越狱机上用 Filza/命令行安装。CI 中用 ldid 伪签。
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_BITCODE: "NO"
+
+targets:
+  FileMaster:
+    type: application
+    platform: iOS
+    sources:
+      - FileMaster
+    dependencies:
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.filemaster.app
+        PRODUCT_NAME: FileMaster
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "保存图片到相册时需要"
+        GENERATE_INFOPLIST_FILE: "YES"
+    entitlements:
+      path: FileMaster.entitlements
+
+schemes:
+  FileMaster:
+    build:
+      targets:
+        FileMaster: all
+    archive:
+      config: Release

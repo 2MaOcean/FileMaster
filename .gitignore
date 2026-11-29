@@ -1,0 +1,10 @@
+# Xcode / 构建
+build/
+DerivedData/
+*.xcodeproj
+xcuserdata/
+*.xcuserstate
+.DS_Store
+# 本地生成
+*.ipa
+Payload/
