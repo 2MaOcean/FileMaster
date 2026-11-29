@@ -28,6 +28,7 @@ struct FileListView: View {
     @State private var showCompressChoice = false
     @State private var ipaToolTarget: FileItem?
     @State private var machOTarget: FileItem?
+    @State private var compareTarget: FileItem?
 
     init(startAt: URL? = nil) {
         _model = StateObject(wrappedValue: FileBrowserModel(startAt: startAt))
@@ -79,6 +80,7 @@ struct FileListView: View {
             .sheet(item: $hexTarget) { HexScreen(item: $0) }
             .sheet(item: $ipaToolTarget) { IpaToolboxScreen(item: $0) }
             .sheet(item: $machOTarget) { MachOViewerScreen(item: $0) }
+            .sheet(item: $compareTarget) { CompareScreen(first: $0) }
             .confirmationDialog(
                 "压缩所选（\(compressTargets.count) 项）",
                 isPresented: $showCompressChoice
@@ -391,6 +393,9 @@ struct FileListView: View {
                 Button { machOTarget = item } label: {
                     Label("Mach-O 查看", systemImage: "memorychip")
                 }
+            }
+            Button { compareTarget = item } label: {
+                Label("与另一文件比较", systemImage: "square.split.2x1")
             }
         }
         if ArchiveService.isArchive(item) {

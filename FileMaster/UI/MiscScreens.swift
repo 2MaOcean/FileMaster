@@ -18,6 +18,13 @@ struct FavoritesView: View {
                         .font(.footnote)
                         .lineLimit(1)
                 }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        appState.toggleBookmark(url)
+                    } label: {
+                        Label("删除", systemImage: "trash")
+                    }
+                }
             }
         }
         .navigationTitle("收藏")

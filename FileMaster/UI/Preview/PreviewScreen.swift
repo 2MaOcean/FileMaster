@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import PDFKit
+import ImageIO
 
 /// 媒体预览：图片 / 音视频 / PDF。
 struct PreviewScreen: View {
@@ -36,9 +37,10 @@ struct PreviewScreen: View {
 struct ImageView: View {
     let url: URL
     @State private var image: UIImage?
+    @State private var exif: [(String, String)] = []
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if let image {
                 ScrollView([.horizontal, .vertical]) {
                     Image(uiImage: image)
@@ -49,13 +51,56 @@ struct ImageView: View {
             } else {
                 ProgressView()
             }
+            if !exif.isEmpty {
+                List(exif, id: \.0) { kv in
+                    HStack {
+                        Text(kv.0).foregroundColor(.secondary)
+                        Spacer()
+                        Text(kv.1).font(.footnote).lineLimit(2).multilineTextAlignment(.trailing)
+                    }
+                }
+                .frame(height: 220)
+                .listStyle(.plain)
+            }
         }
         .onAppear {
             Task.detached(priority: .userInitiated) {
                 let img = UIImage(contentsOfFile: url.path)
-                await MainActor.run { self.image = img }
+                let rows = readExif()
+                await MainActor.run {
+                    self.image = img
+                    self.exif = rows
+                }
             }
         }
+    }
+
+    private func readExif() -> [(String, String)] {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any] else {
+            return []
+        }
+        var rows: [(String, String)] = []
+        if let w = props["PixelWidth"] as? Int, let h = props["PixelHeight"] as? Int {
+            rows.append(("尺寸", "\(w) × \(h)"))
+        }
+        if let o = props["Orientation"] {
+            rows.append(("方向", "\(o)"))
+        }
+        let exif = props["{Exif}"] as? [String: Any]
+        let tiff = props["{TIFF}"] as? [String: Any]
+        if let dt = exif?["DateTimeOriginal"] as? String { rows.append(("拍摄时间", dt)) }
+        if let mk = tiff?["Make"] as? String { rows.append(("厂商", mk)) }
+        if let md = tiff?["Model"] as? String { rows.append(("型号", md)) }
+        if let f = exif?["FNumber"] as? NSNumber { rows.append(("光圈", "f/\(f)")) }
+        if let e = exif?["ExposureTime"] as? NSNumber, e.doubleValue > 0 {
+            rows.append(("快门", "1/\(Int((1.0 / e.doubleValue).rounded()))s"))
+        }
+        if let iso = (exif?["ISOSpeedRatings"] as? [NSNumber])?.first {
+            rows.append(("ISO", "\(iso)"))
+        }
+        if let soft = tiff?["Software"] as? String { rows.append(("软件", soft)) }
+        return rows
     }
 }
 
