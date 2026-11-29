@@ -180,8 +180,8 @@ final class FileBrowserModel: ObservableObject {
             size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             date = attrs[.modificationDate] as? Date
             mode = (attrs[.posixPermissions] as? NSNumber)?.uint16Value ?? 0
-            owner = attrs[.ownerAccountName] as? String ?? ""
-            group = attrs[.groupAccountName] as? String ?? ""
+            owner = attrs[FileAttributeKey.ownerAccountName] as? String ?? ""
+            group = attrs[FileAttributeKey.groupAccountName] as? String ?? ""
         }
         return FileItem(url: url, isDirectory: isDirectory, size: size,
                         modificationDate: date, permissions: mode,

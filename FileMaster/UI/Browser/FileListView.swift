@@ -39,7 +39,7 @@ struct FileListView: View {
         model.path.path == "/" ? "/" : model.path.lastPathComponent
     }
 
-    var body: some View {
+    private var mainContent: some View {
         VStack(spacing: 0) {
             BreadcrumbBar(
                 breadcrumb: model.breadcrumb,
@@ -58,28 +58,32 @@ struct FileListView: View {
             placement: .navigationBarDrawer(displayMode: .automatic),
             prompt: "递归搜索当前目录"
         )
-        .onChange(of: searchText) { q in scheduleSearch(q) }
-        .refreshAction { clearSearch(); model.reload() }
-        .alert("操作失败", isPresented: $showError) {
-            Button("好", role: .cancel) {}
-        } message: {
-            Text(errorText)
-        }
-        .sheet(isPresented: $showNewEntry) { nameEntrySheet }
-        .sheet(item: $renameTarget) { target in renameSheet(target) }
-        .sheet(item: $propsTarget) { FileInfoSheet(item: $0) }
-        .sheet(item: $editorTarget) { TextEditorScreen(url: $0.url) }
-        .sheet(item: $previewTarget) { PreviewScreen(item: $0) }
-        .sheet(item: $hexTarget) { HexScreen(item: $0) }
-        .confirmationDialog(
-            "压缩所选（\(compressTargets.count) 项）",
-            isPresented: $showCompressChoice,
-            titleVisibility: .visible
-        ) {
-            Button("ZIP") { doCompress(.zip) }
-            Button("TAR.GZ") { doCompress(.tarGz) }
-            Button("取消", role: .cancel) {}
-        }
+    }
+
+    var body: some View {
+        mainContent
+            .onChange(of: searchText) { q in scheduleSearch(q) }
+            .refreshAction { clearSearch(); model.reload() }
+            .alert("操作失败", isPresented: $showError) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(errorText)
+            }
+            .sheet(isPresented: $showNewEntry) { nameEntrySheet }
+            .sheet(item: $renameTarget) { target in renameSheet(target) }
+            .sheet(item: $propsTarget) { FileInfoSheet(item: $0) }
+            .sheet(item: $editorTarget) { TextEditorScreen(url: $0.url) }
+            .sheet(item: $previewTarget) { PreviewScreen(item: $0) }
+            .sheet(item: $hexTarget) { HexScreen(item: $0) }
+            .confirmationDialog(
+                "压缩所选（\(compressTargets.count) 项）",
+                isPresented: $showCompressChoice,
+                titleVisibility: .visible
+            ) {
+                Button("ZIP") { doCompress(.zip) }
+                Button("TAR.GZ") { doCompress(.tarGz) }
+                Button("取消", role: .cancel) {}
+            }
     }
 
     // MARK: - 列表

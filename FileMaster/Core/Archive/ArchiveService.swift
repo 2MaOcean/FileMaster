@@ -38,7 +38,7 @@ enum Gzip {
 
     /// raw deflate 解码（COMPRESSION_ZLIB 即 raw deflate，无 zlib 头）
     static func inflate(_ input: Data, sizeHint: Int = 0) throws -> Data {
-        var stream = compression_stream()
+        var stream = compression_stream(dst_size: 0, src_ptr: nil, dst_ptr: nil, state: nil)
         guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
             throw GzipError.initFailed
         }
@@ -48,7 +48,7 @@ enum Gzip {
 
     /// raw deflate 压缩
     static func deflate(_ input: Data) throws -> Data {
-        var stream = compression_stream()
+        var stream = compression_stream(dst_size: 0, src_ptr: nil, dst_ptr: nil, state: nil)
         guard compression_stream_init(&stream, COMPRESSION_STREAM_ENCODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
             throw GzipError.initFailed
         }
@@ -83,7 +83,7 @@ enum Gzip {
                 // decode：src 耗尽仍无产出/END 视为输入截断，抛错防死循环
                 stream.dst_ptr = dstBuffer
                 stream.dst_size = chunkSize
-                let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE))
+                let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
                 switch status {
                 case COMPRESSION_STATUS_OK, COMPRESSION_STATUS_END:
                     let produced = chunkSize - stream.dst_size
