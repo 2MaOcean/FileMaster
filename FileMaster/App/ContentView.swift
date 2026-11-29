@@ -9,6 +9,8 @@ struct ContentView: View {
                 .tabItem { Label("收藏", systemImage: "star") }
             NavigationView { SettingsView() }
                 .tabItem { Label("设置", systemImage: "gearshape") }
+            NavigationView { ToolsView() }
+                .tabItem { Label("工具", systemImage: "wrench.and.screwdriver") }
         }
         .navigationViewStyle(.stack)
     }

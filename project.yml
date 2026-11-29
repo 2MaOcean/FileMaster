@@ -38,6 +38,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "保存图片到相册时需要"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "局域网共享功能需要访问本地网络"
         GENERATE_INFOPLIST_FILE: "YES"
     entitlements:
       path: FileMaster.entitlements

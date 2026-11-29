@@ -1,0 +1,328 @@
+import SwiftUI
+
+// MARK: - 工具页入口
+
+struct ToolsView: View {
+    var body: some View {
+        List {
+            Section(header: Text("应用")) {
+                NavigationLink {
+                    AppsScreen()
+                } label: {
+                    Label("应用管理", systemImage: "square.grid.3x3.fill")
+                }
+            }
+            Section(header: Text("网络")) {
+                NavigationLink {
+                    ShareScreen()
+                } label: {
+                    Label("局域网共享（HTTP）", systemImage: "wifi")
+                }
+            }
+            Section(header: Text("高级")) {
+                NavigationLink {
+                    TerminalScreen()
+                } label: {
+                    Label("命令执行器", systemImage: "terminal")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("工具")
+    }
+}
+
+// MARK: - 应用管理
+
+struct AppsScreen: View {
+    @EnvironmentObject var appState: AppState
+    @State private var apps: [InstalledApp] = []
+    @State private var loading = true
+    @State private var detail: InstalledApp?
+    @State private var message = ""
+    @State private var showMessage = false
+    @State private var busy = false
+
+    var body: some View {
+        Group {
+            if !AppManager.isAvailable() {
+                VStack(spacing: 12) {
+                    Image(systemName: "lock.shield").font(.largeTitle).foregroundColor(.secondary)
+                    Text("需要 TrollStore 或越狱环境\n才能列出已安装应用")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.secondary)
+                }
+            } else if loading {
+                ProgressView("扫描中…")
+            } else {
+                List(apps) { app in
+                    Button {
+                        detail = app
+                    } label: {
+                        HStack {
+                            Image(systemName: app.isSystem ? "gearshape.2" : "app.fill")
+                                .foregroundColor(app.isSystem ? .gray : .blue)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(app.displayName).foregroundColor(.primary)
+                                Text("\(app.bundleID) · \(app.version)")
+                                    .font(.caption).foregroundColor(.secondary).lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .navigationTitle("应用管理")
+        .sheet(item: $detail) { app in
+            AppDetailScreen(app: app) { msg in
+                message = msg
+                showMessage = true
+            }
+            .environmentObject(appState)
+        }
+        .alert("提示", isPresented: $showMessage) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+        .onAppear {
+            guard apps.isEmpty else { return }
+            Task.detached(priority: .userInitiated) {
+                let list = AppManager.scan()
+                await MainActor.run {
+                    apps = list
+                    loading = false
+                }
+            }
+        }
+    }
+}
+
+struct AppDetailScreen: View {
+    let app: InstalledApp
+    let onMessage: (String) -> Void
+    @Environment(\.presentationMode) private var presentationMode
+    @State private var showBrowser = false
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("信息") {
+                    row("名称", app.displayName)
+                    row("Bundle ID", app.bundleID)
+                    row("版本", app.version)
+                    row("类型", app.isSystem ? "系统应用" : "用户应用")
+                    row("路径", app.name)
+                }
+                Section("操作") {
+                    Button {
+                        extract()
+                    } label: {
+                        Label("提取为 IPA", systemImage: "arrow.down.doc")
+                    }
+                    NavigationLink(isActive: $showBrowser) {
+                        FileListView(startAt: app.bundleURL)
+                    } label: {
+                        Label("在文件管理器中打开", systemImage: "folder")
+                    }
+                    if AppManager.dataContainer(for: app.bundleID) != nil || appState.privilege == .root {
+                        Text("数据容器查找需要 root，可能在后台耗时数秒").font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+            .navigationTitle(app.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top) {
+            Text(label).foregroundColor(.secondary)
+            Spacer()
+            Text(value).font(.footnote).lineLimit(4).multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func extract() {
+        let dir = URL(fileURLWithPath: "/var/mobile/Documents")
+            .appendingPathComponent("ExtractedIPA")
+        Task.detached(priority: .userInitiated) {
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let out = try AppManager.extractIPA(app, into: dir)
+                onMessage("已提取：\(out.lastPathComponent)\n（/var/mobile/Documents/ExtractedIPA/）")
+            } catch {
+                onMessage("提取失败：\(error.localizedDescription)")
+            }
+        }
+    }
+}
+
+// MARK: - 局域网共享
+
+struct ShareScreen: View {
+    @EnvironmentObject var appState: AppState
+    @State private var path = ""
+    @State private var portText = "8391"
+    @State private var running = false
+    @State private var logs: [String] = []
+
+    var body: some View {
+        Form {
+            Section(header: Text("共享目录"), footer: Text("电脑/手机浏览器打开显示的地址即可浏览、下载，或在页面里上传文件。")) {
+                TextField("目录路径", text: $path)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .font(.system(.footnote, design: .monospaced))
+                HStack {
+                    Text("端口")
+                    TextField("8391", text: $portText)
+                        .keyboardType(.numberPad)
+                }
+                if running {
+                    Button(role: .destructive) {
+                        LANFileServer.shared.stop()
+                        running = false
+                        logLine("已停止")
+                    } label: {
+                        Label("停止共享", systemImage: "stop.circle")
+                    }
+                } else {
+                    Button {
+                        startShare()
+                    } label: {
+                        Label("开始共享", systemImage: "play.circle")
+                    }
+                }
+            }
+            if running {
+                Section(header: Text("访问地址")) {
+                    if let ip = LANFileServer.localIP() {
+                        Text("http://\(ip):\(portText)")
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            Section(header: Text("日志")) {
+                if logs.isEmpty {
+                    Text("暂无").foregroundColor(.secondary).font(.footnote)
+                }
+                ForEach(Array(logs.enumerated().reversed()), id: \.offset) { _, line in
+                    Text(line).font(.system(.caption2, design: .monospaced))
+                }
+            }
+        }
+        .navigationTitle("局域网共享")
+        .onAppear {
+            LANFileServer.shared.onLog = { line in self.logLine(line) }
+            if path.isEmpty {
+                path = appState.privilege == .sandbox
+                    ? (FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? "")
+                    : "/var/mobile/Documents"
+            }
+        }
+        .onDisappear {
+            if running {
+                LANFileServer.shared.stop()
+                running = false
+            }
+        }
+    }
+
+    private func logLine(_ s: String) {
+        logs.append("\(dateText()) \(s)")
+        if logs.count > 50 { logs.removeFirst(logs.count - 50) }
+    }
+
+    private func dateText() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f.string(from: Date())
+    }
+
+    private func startShare() {
+        let dir = URL(fileURLWithPath: path)
+        guard FileManager.default.isReadableFile(atPath: dir.path) else {
+            logLine("目录不可读：\(path)")
+            return
+        }
+        let port = UInt16(portText) ?? 8391
+        if let err = LANFileServer.shared.start(root: dir, port: port) {
+            logLine(err)
+            running = false
+        } else {
+            running = true
+            logLine("启动成功，根目录：\(path)")
+        }
+    }
+}
+
+// MARK: - 命令执行器
+
+struct TerminalScreen: View {
+    @State private var command = ""
+    @State private var output = ""
+    @State private var running = false
+
+    private var supported: Bool { ProcessRunner.isAvailable() }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !supported {
+                Text("当前为沙盒环境，无法执行命令（需要越狱 / TrollStore）")
+                    .font(.caption).foregroundColor(.orange)
+                    .padding(.vertical, 6)
+            }
+            ScrollView {
+                Text(output.isEmpty ? "（输出显示在这里）" : output)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundColor(output.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .textSelection(.enabled)
+            }
+            .background(Color(UIColor.secondarySystemBackground))
+            HStack(spacing: 8) {
+                TextField("输入命令，如 ls /var/mobile", text: $command)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .font(.system(.footnote, design: .monospaced))
+                    .onSubmit { run() }
+                if running {
+                    ProgressView()
+                } else {
+                    Button("运行") { run() }
+                        .disabled(command.isEmpty || !supported)
+                }
+            }
+            .padding(8)
+            .background(Color(UIColor.tertiarySystemBackground))
+        }
+        .navigationTitle("命令执行器")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func run() {
+        let cmd = command.trimmingCharacters(in: .whitespaces)
+        guard !cmd.isEmpty else { return }
+        running = true
+        output += "$ \(cmd)\n"
+        command = ""
+        Task.detached(priority: .userInitiated) {
+            let result = ProcessRunner.run(cmd)
+            await MainActor.run {
+                output += result
+                if !result.hasSuffix("\n") { output += "\n" }
+                running = false
+            }
+        }
+    }
+}
