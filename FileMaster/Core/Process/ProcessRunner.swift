@@ -16,14 +16,14 @@ enum ProcessRunner {
         }
         defer { close(pfds[0]) }
 
-        var actions = posix_spawn_file_actions_t()
+        var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         posix_spawn_file_actions_adddup2(&actions, pfds[1], STDOUT_FILENO)
         posix_spawn_file_actions_adddup2(&actions, pfds[1], STDERR_FILENO)
         posix_spawn_file_actions_addclose(&actions, pfds[0])
         posix_spawn_file_actions_addclose(&actions, pfds[1])
 
-        var attr = posix_spawnattr_t()
+        var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
 
         var args: [UnsafeMutablePointer<CChar>?] = [
@@ -62,8 +62,10 @@ enum ProcessRunner {
 
         var status: Int32 = 0
         waitpid(pid, &status, 0)
-        if WIFEXITED(status), WEXITSTATUS(status) != 0 {
-            out.append(Data("[exit \(WEXITSTATUS(status))]\n".utf8))
+        let exited = (status & 0x7F) == 0
+        let code = (status >> 8) & 0xFF
+        if exited, code != 0 {
+            out.append(Data("[exit \(code)]\n".utf8))
         }
         return String(decoding: out, as: UTF8.self)
     }
