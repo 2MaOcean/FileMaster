@@ -26,6 +26,8 @@ struct FileListView: View {
     @State private var hexTarget: FileItem?
     @State private var compressTargets: [URL] = []
     @State private var showCompressChoice = false
+    @State private var ipaToolTarget: FileItem?
+    @State private var machOTarget: FileItem?
 
     init(startAt: URL? = nil) {
         _model = StateObject(wrappedValue: FileBrowserModel(startAt: startAt))
@@ -75,6 +77,8 @@ struct FileListView: View {
             .sheet(item: $editorTarget) { TextEditorScreen(url: $0.url) }
             .sheet(item: $previewTarget) { PreviewScreen(item: $0) }
             .sheet(item: $hexTarget) { HexScreen(item: $0) }
+            .sheet(item: $ipaToolTarget) { IpaToolboxScreen(item: $0) }
+            .sheet(item: $machOTarget) { MachOViewerScreen(item: $0) }
             .confirmationDialog(
                 "压缩所选（\(compressTargets.count) 项）",
                 isPresented: $showCompressChoice
@@ -377,6 +381,16 @@ struct FileListView: View {
         if !item.isDirectory {
             Button { hexTarget = item } label: {
                 Label("Hex 查看", systemImage: "number")
+            }
+            if item.url.pathExtension.lowercased() == "ipa" {
+                Button { ipaToolTarget = item } label: {
+                    Label("IPA 工具箱", systemImage: "shippingbox")
+                }
+            }
+            if MachOParser.looksLikeMachO(item.url) {
+                Button { machOTarget = item } label: {
+                    Label("Mach-O 查看", systemImage: "memorychip")
+                }
             }
         }
         if ArchiveService.isArchive(item) {
