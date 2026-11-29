@@ -103,6 +103,7 @@ struct AppDetailScreen: View {
     let app: InstalledApp
     let onMessage: (String) -> Void
     @Environment(\.presentationMode) private var presentationMode
+    @EnvironmentObject var appState: AppState
     @State private var showBrowser = false
 
     var body: some View {
