@@ -63,7 +63,7 @@ struct FileListView: View {
     var body: some View {
         mainContent
             .onChange(of: searchText) { q in scheduleSearch(q) }
-            .refreshAction { clearSearch(); model.reload() }
+            .refreshable { clearSearch(); model.reload() }
             .alert("操作失败", isPresented: $showError) {
                 Button("好", role: .cancel) {}
             } message: {
@@ -77,8 +77,7 @@ struct FileListView: View {
             .sheet(item: $hexTarget) { HexScreen(item: $0) }
             .confirmationDialog(
                 "压缩所选（\(compressTargets.count) 项）",
-                isPresented: $showCompressChoice,
-                titleVisibility: .visible
+                isPresented: $showCompressChoice
             ) {
                 Button("ZIP") { doCompress(.zip) }
                 Button("TAR.GZ") { doCompress(.tarGz) }

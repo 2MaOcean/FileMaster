@@ -192,7 +192,7 @@ final class FileBrowserModel: ObservableObject {
             date = attrs[.modificationDate] as? Date
             mode = (attrs[.posixPermissions] as? NSNumber)?.uint16Value ?? 0
             let uid = (attrs[.ownerAccountID] as? NSNumber)?.intValue ?? -1
-            let gid = (attrs[.groupAccountID] as? NSNumber)?.intValue ?? -1
+            let gid = (attrs[.groupOwnerAccountID] as? NSNumber)?.intValue ?? -1
             owner = uid >= 0 ? (userName(uid) ?? String(uid)) : ""
             group = gid >= 0 ? (groupName(gid) ?? String(gid)) : ""
         }
