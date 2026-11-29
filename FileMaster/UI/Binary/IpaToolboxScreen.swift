@@ -120,10 +120,10 @@ struct IpaToolboxScreen: View {
                     Label("在文件管理器中打开（可改 Info.plist / 换资源）", systemImage: "folder")
                 }
                 NavigationLink {
-                    if let url = IpaService.executableURL(appDir: appDir, summary: summary),
-                       FileManager.default.fileExists(atPath: url.path) {
+                    let exeURL = IpaService.executableURL(appDir: appDir, summary: summary)
+                    if FileManager.default.fileExists(atPath: exeURL.path) {
                         MachOViewerScreen(item: FileItem(
-                            url: url, isDirectory: false, size: 0,
+                            url: exeURL, isDirectory: false, size: 0,
                             modificationDate: nil, permissions: 0, owner: "", group: ""))
                     }
                 } label: {
