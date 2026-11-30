@@ -29,17 +29,28 @@ targets:
       - FileMaster
     dependencies:
       - package: ZIPFoundation
+    info:
+      path: FileMaster/Info.plist
+      properties:
+        CFBundleDisplayName: FileMaster
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSPhotoLibraryAddUsageDescription: 保存图片到相册时需要
+        NSLocalNetworkUsageDescription: 局域网共享功能需要访问本地网络
+        CFBundleURLTypes:
+          - CFBundleURLName: io.filemaster.oauth
+            CFBundleURLSchemes: [filemaster]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.filemaster.app
         PRODUCT_NAME: FileMaster
-        MARKETING_VERSION: "0.2.0"
+        MARKETING_VERSION: "0.3.0"
         CURRENT_PROJECT_VERSION: "1"
-        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "保存图片到相册时需要"
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "局域网共享功能需要访问本地网络"
-        GENERATE_INFOPLIST_FILE: "YES"
     entitlements:
       path: FileMaster.entitlements
 

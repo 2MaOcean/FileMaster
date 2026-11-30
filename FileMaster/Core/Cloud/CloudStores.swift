@@ -44,11 +44,12 @@ final class WebDAVStore: CloudStore {
         URL(string: server)?.host ?? server
     }
     var symbol: String { "externaldrive.fill" }
-    var isConfigured: Bool { !server.isEmpty && !server.hasPrefix("http") == false }
+    var isConfigured: Bool { !server.isEmpty && server.hasPrefix("http") }
 
     private func makeRequest(method: String, path: String, body: Data? = nil, headers: [String: String] = [:]) throws -> URLRequest {
         let clean = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        guard let url = URL(string: server + clean.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? clean) else {
+        let encodedPath = clean.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? clean
+        guard let url = URL(string: server + encodedPath) else {
             throw CloudError.badURL
         }
         var r = URLRequest(url: url)

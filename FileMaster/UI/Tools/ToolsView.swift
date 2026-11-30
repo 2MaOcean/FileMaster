@@ -14,6 +14,11 @@ struct ToolsView: View {
             }
             Section(header: Text("网络")) {
                 NavigationLink {
+                    CloudHomeScreen()
+                } label: {
+                    Label("网盘（OneDrive / WebDAV）", systemImage: "cloud.fill")
+                }
+                NavigationLink {
                     ShareScreen()
                 } label: {
                     Label("局域网共享（HTTP）", systemImage: "wifi")
