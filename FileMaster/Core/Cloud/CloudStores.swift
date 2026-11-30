@@ -169,8 +169,10 @@ final class OneDriveStore: CloudStore {
 
     static let redirectURI = "filemaster://auth"
     static let scope = "Files.ReadWrite.All offline_access user.read"
-    static let tokenURL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
-    static let authorizeURL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+    /// /consumers = 个人 Microsoft 账户租户（登录页即 live.com 个人账户界面，token 可调 Graph）。
+    /// 如需支持工作/学校账户，改回 /common。
+    static let tokenURL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+    static let authorizeURL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
     static let graph = "https://graph.microsoft.com/v1.0"
 
     private(set) var accountLabel: String = "OneDrive"
