@@ -42,6 +42,8 @@ struct CloudHomeScreen: View {
     @State private var message = ""
     @State private var showError = false
     @State private var importsURL: URL?
+    @State private var providers: [FSProviderStore.Entry] = FSProviderStore.all()
+    @State private var showFolderPicker = false
 
     private var oneDrive: OneDriveStore { OneDriveStore.shared }
     private var oneDriveReady: Bool { oneDrive.isConfigured }
@@ -55,6 +57,36 @@ struct CloudHomeScreen: View {
 
     var body: some View {
         List {
+            Section(header: Text("「文件」App 位置（零配置直连）"),
+                    footer: Text("系统「文件」App 里登录过 OneDrive / iCloud 云盘 / Google Drive，这里就能直接挂载浏览与编辑，改动会由系统自动同步回网盘，无需任何账号配置。")) {
+                ForEach(providers) { entry in
+                    NavigationLink {
+                        FSProviderBrowserScreen(entry: entry)
+                    } label: {
+                        HStack {
+                            Image(systemName: "externaldrive.connected.to.line.below.fill")
+                                .foregroundColor(Theme.folder)
+                            Text(entry.name).lineLimit(1)
+                        }
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            var list = providers
+                            list.removeAll { $0.id == entry.id }
+                            FSProviderStore.save(list)
+                            providers = list
+                        } label: {
+                            Label("移除", systemImage: "trash")
+                        }
+                    }
+                }
+                Button {
+                    showFolderPicker = true
+                } label: {
+                    Label("浏览并添加位置", systemImage: "plus.viewfinder")
+                }
+            }
+
             Section(header: Text("网盘位置")) {
                 HStack {
                     Image(systemName: "cloud.fill").foregroundColor(Theme.accent)
@@ -153,6 +185,21 @@ struct CloudHomeScreen: View {
                 self.message = message
                 showError = true
             }
+        }
+        .sheet(isPresented: $showFolderPicker) {
+            FolderPickerView(onPick: { url in
+                _ = url.startAccessingSecurityScopedResource()
+                if let data = try? url.bookmarkData() {
+                    var list = providers
+                    if !list.contains(where: { $0.name == url.lastPathComponent }) {
+                        list.append(FSProviderStore.Entry(name: url.lastPathComponent, bookmark: data))
+                        FSProviderStore.save(list)
+                        providers = list
+                        message = "已添加位置：\(url.lastPathComponent)（点击列表项进入）"
+                        showError = true
+                    }
+                }
+            }, onCancel: {})
         }
         .fileImporter(isPresented: $showImporter,
                       allowedContentTypes: [.data, .folder],
