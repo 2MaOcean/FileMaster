@@ -9,6 +9,7 @@ struct EditorTarget: Identifiable {
 /// 二进制 plist 自动转为 XML 展示，保存时保持合法 plist。
 struct TextEditorScreen: View {
     let url: URL
+    var showClose: Bool = true
     @Environment(\.presentationMode) private var presentationMode
 
     @State private var text = ""
@@ -49,7 +50,9 @@ struct TextEditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                    if showClose {
+                        Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                    }
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if saving { ProgressView() }

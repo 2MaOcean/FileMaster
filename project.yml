@@ -42,6 +42,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSPhotoLibraryAddUsageDescription: 保存图片到相册时需要
         NSLocalNetworkUsageDescription: 局域网共享功能需要访问本地网络
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         CFBundleURLTypes:
           - CFBundleURLName: io.filemaster.oauth
             CFBundleURLSchemes: [filemaster]

@@ -44,6 +44,7 @@ struct CloudHomeScreen: View {
     @State private var importsURL: URL?
     @State private var providers: [FSProviderStore.Entry] = FSProviderStore.all()
     @State private var showFolderPicker = false
+    @State private var showFileLinkPicker = false
 
     private var oneDrive: OneDriveStore { OneDriveStore.shared }
     private var oneDriveReady: Bool { oneDrive.isConfigured }
@@ -143,7 +144,12 @@ struct CloudHomeScreen: View {
                 Button {
                     showImporter = true
                 } label: {
-                    Label("选择文件或文件夹导入", systemImage: "square.and.arrow.down.on.square")
+                    Label("选择文件或文件夹导入（拷贝）", systemImage: "square.and.arrow.down.on.square")
+                }
+                Button {
+                    showFileLinkPicker = true
+                } label: {
+                    Label("原地链接文件（不复制，直接编辑原文件）", systemImage: "link")
                 }
                 Button {
                     importsURL = importsDir
@@ -206,6 +212,11 @@ struct CloudHomeScreen: View {
                       allowsMultipleSelection: true) { result in
             handleImport(result)
         }
+        .fileImporter(isPresented: $showFileLinkPicker,
+                      allowedContentTypes: [.data],
+                      allowsMultipleSelection: false) { result in
+            handleLink(result)
+        }
         .alert("提示", isPresented: $showError) {
             Button("好", role: .cancel) {}
         } message: {
@@ -246,6 +257,33 @@ struct CloudHomeScreen: View {
                 message = "已导入 \(ok) 项到 Imports/"
                 showError = true
             }
+        }
+    }
+
+    /// 原地链接：不复制，bookmark 持久化，打开即编辑原文件
+    private func handleLink(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let e):
+            message = "选择失败：\(e.localizedDescription)"
+            showError = true
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? url.bookmarkData() else {
+                message = "无法为该位置创建持久链接"
+                showError = true
+                return
+            }
+            var list = providers
+            let name = url.lastPathComponent
+            if !list.contains(where: { $0.name == name }) {
+                list.append(FSProviderStore.Entry(name: name, bookmark: data))
+                FSProviderStore.save(list)
+                providers = list
+            }
+            message = "已链接：\(name)（在「文件」App 位置列表中点击打开）"
+            showError = true
         }
     }
 }

@@ -76,16 +76,21 @@ struct FolderPickerView: UIViewControllerRepresentable {
     }
 }
 
-// MARK: - 打开已保存的位置
+// MARK: - 打开已保存的位置（目录 → 浏览；文件 → 原地打开编辑/预览）
 
 struct FSProviderBrowserScreen: View {
     let entry: FSProviderStore.Entry
     @State private var opened: URL?
+    @State private var isDirectory = true
 
     var body: some View {
         Group {
             if let opened {
-                FileListView(startAt: opened)
+                if isDirectory {
+                    FileListView(startAt: opened)
+                } else {
+                    FSFileOpenScreen(url: opened)
+                }
             } else {
                 VStack(spacing: 10) {
                     Image(systemName: "link.badge.plus").font(.largeTitle).foregroundColor(.secondary)
@@ -100,8 +105,32 @@ struct FSProviderBrowserScreen: View {
         .onAppear {
             if opened == nil, let url = FSProviderStore.resolve(entry) {
                 _ = url.startAccessingSecurityScopedResource()
+                var isDirV: ObjCBool = false
+                FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirV)
+                isDirectory = isDirV.boolValue
                 opened = url
             }
         }
+    }
+}
+
+/// 原地链接的文件：按类型打开（编辑/预览），保存直接写回原位置
+struct FSFileOpenScreen: View {
+    let url: URL
+
+    var body: some View {
+        Group {
+            switch FileKind.mediaKind(of: url) {
+            case .image, .video, .audio, .pdf:
+                PreviewScreen(item: FileItem(url: url, isDirectory: false, size: 0,
+                                             modificationDate: nil, permissions: 0,
+                                             owner: "", group: ""),
+                              showClose: false)
+            case .other:
+                TextEditorScreen(url: url, showClose: false)
+            }
+        }
+        .navigationTitle(url.lastPathComponent)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -6,6 +6,7 @@ import ImageIO
 /// 媒体预览：图片 / 音视频 / PDF。
 struct PreviewScreen: View {
     let item: FileItem
+    var showClose: Bool = true
     @Environment(\.presentationMode) private var presentationMode
 
     var body: some View {
@@ -26,7 +27,9 @@ struct PreviewScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                    if showClose {
+                        Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                    }
                 }
             }
         }
