@@ -8,6 +8,7 @@ struct FileMasterApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(appState)
+                .tint(Theme.accent)
         }
     }
 }

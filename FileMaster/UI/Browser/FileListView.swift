@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 主文件浏览器。
 struct FileListView: View {
@@ -29,6 +30,7 @@ struct FileListView: View {
     @State private var ipaToolTarget: FileItem?
     @State private var machOTarget: FileItem?
     @State private var compareTarget: FileItem?
+    @State private var shareTarget: ShareTarget?
 
     init(startAt: URL? = nil) {
         _model = StateObject(wrappedValue: FileBrowserModel(startAt: startAt))
@@ -81,6 +83,7 @@ struct FileListView: View {
             .sheet(item: $ipaToolTarget) { IpaToolboxScreen(item: $0) }
             .sheet(item: $machOTarget) { MachOViewerScreen(item: $0) }
             .sheet(item: $compareTarget) { CompareScreen(first: $0) }
+            .sheet(item: $shareTarget) { t in ShareSheet(items: t.urls) }
             .confirmationDialog(
                 "压缩所选（\(compressTargets.count) 项）",
                 isPresented: $showCompressChoice
@@ -134,7 +137,6 @@ struct FileListView: View {
     }
 
     private func row(for item: FileItem) -> some View {
-        let icon = FileKind.systemImage(for: item)
         let selected = model.selection.contains(item.url)
         return Button {
             handleTap(item)
@@ -142,12 +144,9 @@ struct FileListView: View {
             HStack(spacing: 12) {
                 if model.isMultiSelect {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundColor(selected ? .accentColor : .secondary)
+                        .foregroundColor(selected ? Theme.accent : .secondary)
                 }
-                Image(systemName: icon.name)
-                    .foregroundColor(icon.color)
-                    .font(.system(size: 22))
-                    .frame(width: 26)
+                FileTileIcon(item: item)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name)
                         .font(.body)
@@ -162,12 +161,16 @@ struct FileListView: View {
                 if !item.isDirectory && !model.isMultiSelect {
                     Image(systemName: "chevron.right")
                         .font(.caption)
-                        .foregroundColor(.secondary.opacity(0.5))
+                        .foregroundColor(.secondary.opacity(0.45))
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onDrag {
+            let provider = NSItemProvider(contentsOf: item.url) ?? NSItemProvider()
+            return UIDragItem(itemProvider: provider)
+        }
         .contextMenu { contextMenu(for: item) }
     }
 
@@ -250,6 +253,10 @@ struct FileListView: View {
                 Button("压缩") {
                     compressTargets = Array(model.selection)
                     showCompressChoice = true
+                }
+                Button("分享") {
+                    shareTarget = ShareTarget(urls: Array(model.selection).sorted { $0.path < $1.path })
+                    model.clearSelection()
                 }
                 Button("删除", role: .destructive) {
                     deleteItems(Array(model.selection))
@@ -362,6 +369,11 @@ struct FileListView: View {
         } label: {
             Label(appState.isBookmarked(item.url) ? "取消收藏" : "收藏",
                   systemImage: appState.isBookmarked(item.url) ? "star.fill" : "star")
+        }
+        Button {
+            shareTarget = ShareTarget(urls: [item.url])
+        } label: {
+            Label("分享…", systemImage: "square.and.arrow.up")
         }
         Button {
             model.isMultiSelect = true
