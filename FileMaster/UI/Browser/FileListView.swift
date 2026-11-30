@@ -168,8 +168,7 @@ struct FileListView: View {
         }
         .buttonStyle(.plain)
         .onDrag {
-            let provider = NSItemProvider(contentsOf: item.url) ?? NSItemProvider()
-            return UIDragItem(itemProvider: provider)
+            NSItemProvider(contentsOf: item.url) ?? NSItemProvider()
         }
         .contextMenu { contextMenu(for: item) }
     }
