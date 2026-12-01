@@ -13,6 +13,13 @@
 #import "utils.h"
 #import "sbx.h"
 
+// persistence.h 声明的两个符号（launchd 端口转移/恢复）。
+// FileMaster 的集成范围是「仅本进程、无持久化」：不向 launchd 注册 mach 服务，
+// 也不从 launchd 恢复旧原语。桩返回 false 即让 ds_run 走全新 exploit 路径，
+// 成功后仅记录失败日志并继续（与 lara 的非持久化行为等价）。
+bool transfer_krw_to_launchd(void) { return false; }
+bool recover_krw_primitives(void) { return false; }
+
 static DarkswordLogBlock gLogBlock = nil;
 static DarkswordProgressBlock gProgressBlock = nil;
 
