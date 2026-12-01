@@ -12,3 +12,8 @@ https://github.com/rooootdev/lara （AGPL-3.0，Copyright (c) lara contributors�
 
 依 AGPL-3.0 要求，包含上述代码的本项目衍生分发需遵循 AGPL-3.0 并保留本声明。
 集成编排层（DarkswordBridge / DarkswordService / 设置页 UI）为 FileMaster 原创。
+
+- xpf.h 的依赖闭包（Fat/Util/PatchFinder/arm64/MachO/MemoryStream/FileStream/
+  Host/MachOByteOrder/MachOLoadCommand/DyldSharedCache/dyld_cache_format/
+  fixup-chains/CachePatching/CSBlob/CodeDirectory.h）vendor 自 lara 附带的
+  ChOma 头文件（licenses/LICENSE_ChOma.md），实现已在 libxpf.dylib 内。
