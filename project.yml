@@ -33,11 +33,6 @@ targets:
           - "Core/Environment/Darksword/larakit/lib/**"
     dependencies:
       - package: ZIPFoundation
-      # lara kexploit 的运行时依赖（XPF 内核偏移解析 / 内核缓存下载）
-      - framework: FileMaster/Core/Environment/Darksword/larakit/lib/libxpf.dylib
-        embed: true
-      - framework: FileMaster/Core/Environment/Darksword/larakit/lib/libgrabkernel2.dylib
-        embed: true
     info:
       path: FileMaster/Info.plist
       properties:
@@ -63,8 +58,10 @@ targets:
         MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_OBJC_BRIDGING_HEADER: FileMaster/FileMaster-Bridging-Header.h
+        # lara kexploit 的运行时依赖：dylib 以文件路径直接链接（install_name 为
+        # @executable_path/Frameworks/...，由 CI 步骤复制进 .app/Frameworks）；
         # IOSurfacePrefetchPages 为私有 SPI，darksword.m 以 extern 声明使用
-        OTHER_LDFLAGS: "-Wl,-U,_IOSurfacePrefetchPages"
+        OTHER_LDFLAGS: "$(SRCROOT)/FileMaster/Core/Environment/Darksword/larakit/lib/libxpf.dylib $(SRCROOT)/FileMaster/Core/Environment/Darksword/larakit/lib/libgrabkernel2.dylib -Wl,-U,_IOSurfacePrefetchPages"
     entitlements:
       path: FileMaster.entitlements
 

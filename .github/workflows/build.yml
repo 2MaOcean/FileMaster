@@ -36,8 +36,11 @@ jobs:
       - name: Fake-sign with entitlements (ldid)
         run: |
           APP="build/Build/Products/Release-iphoneos/FileMaster.app"
+          # 嵌入 Darksword 模块依赖的 dylibs（XPF / 内核缓存下载）
+          mkdir -p "$APP/Frameworks"
+          cp FileMaster/Core/Environment/Darksword/larakit/lib/*.dylib "$APP/Frameworks/"
           ldid -S"$(pwd)/FileMaster.entitlements" "$APP/FileMaster"
-          # Darksword 模块嵌入的 dylibs 也要伪签
+          # 嵌入的 dylibs 也要伪签
           for dylib in "$APP/Frameworks/"*.dylib; do
             if [ -e "$dylib" ]; then ldid -S "$dylib"; fi
           done
