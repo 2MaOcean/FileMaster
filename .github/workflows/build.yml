@@ -37,6 +37,10 @@ jobs:
         run: |
           APP="build/Build/Products/Release-iphoneos/FileMaster.app"
           ldid -S"$(pwd)/FileMaster.entitlements" "$APP/FileMaster"
+          # Darksword 模块嵌入的 dylibs 也要伪签
+          for dylib in "$APP/Frameworks/"*.dylib; do
+            if [ -e "$dylib" ]; then ldid -S "$dylib"; fi
+          done
 
       - name: Package IPA
         run: |

@@ -94,8 +94,29 @@ App 首页「设置」页显示实际检测到的权限级别。
 - ZIP 加密归档不支持；7z/RAR 不支持
 - 沙盒模式下浏览器起始目录为 App Documents
 
-## 七、安全声明
+## 七、Darksword 提权模块（0.4.0 新增，可选）
 
-本工程不含、也不计划加入任何漏洞利用/提权代码。若你的设备无法通过
-TrollStore 或官方越狱工具获得权限，本 App 会以受限沙盒模式运行——这是
-iOS 平台的合规边界，不是工程缺陷。
+沙盒模式下，设置页提供「Darksword 提权（实验性）」入口：利用公开的
+DarkSword 内核漏洞（leak 源 htimesnine/DarkSword-RCE，公开实现
+[opa334/darksword-kexploit](https://github.com/opa334/darksword-kexploit)）
+建立内核读写，再走 [rooootdev/lara](https://github.com/rooootdev/lara)
+的 PE 层解除本进程沙盒（sbx_escape）并提权为 root（sbx_elevate，
+借用 launchd ucred，自验 getuid）。
+
+- **兼容性**（与 lara 一致）：iOS 16.0 – 18.7.1、26.0 – 26.0.1；
+  排除 A19/M5（iPhone18,*，MIE）；不支持调试器附着的进程。
+- **偏移来源**：各版本 inpcb/socket 偏移按区间硬编码；proc/task/ucred/
+  沙盒等偏移用 XPF 从当前设备内核缓存解析（首次联网下载，之后缓存）。
+- **范围**：仅作用于本进程；失败自动降级回沙盒模式；不含持久化、
+  不改系统分区、不影响其他进程。极端情况可能内核崩溃重启（利用固有风险）。
+- **代码位置**：`FileMaster/Core/Environment/Darksword/larakit/`
+  （vendor 自 lara，AGPL-3.0，见该目录 NOTICE.md）+ 集成层
+  `DarkswordBridge` / `DarkswordService` / 设置页 UI。
+- 提权成功后自动解锁：全盘浏览、应用管理（用户/系统 App + 数据容器）、
+  root 命令执行器、LAN/压缩/Hex 全盘操作；权限持续到设备重启。
+
+## 八、安全声明
+
+本工程 App 主体默认零提权：沙盒模式是普通侧载下的默认与兜底。
+Darksword 模块为**显式可选**，需在设置页手动确认且仅用于本人拥有并
+同意操作的设备；请遵守当地法律，勿用于未授权访问他人设备。

@@ -3,7 +3,8 @@ options:
   bundleIdPrefix: io.filemaster
   createIntermediateGroups: true
   deploymentTarget:
-    iOS: "15.0"
+    # Darksword 模块（lara kexploit 层）要求 iOS 16.0+
+    iOS: "16.0"
 
 packages:
   ZIPFoundation:
@@ -26,9 +27,17 @@ targets:
     type: application
     platform: iOS
     sources:
-      - FileMaster
+      - path: FileMaster
+        excludes:
+          # 预编译 dylib 由 dependencies.framework 负责链接与嵌入，避免重复拷贝
+          - "Core/Environment/Darksword/larakit/lib/**"
     dependencies:
       - package: ZIPFoundation
+      # lara kexploit 的运行时依赖（XPF 内核偏移解析 / 内核缓存下载）
+      - framework: FileMaster/Core/Environment/Darksword/larakit/lib/libxpf.dylib
+        embed: true
+      - framework: FileMaster/Core/Environment/Darksword/larakit/lib/libgrabkernel2.dylib
+        embed: true
     info:
       path: FileMaster/Info.plist
       properties:
@@ -51,8 +60,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.filemaster.app
         PRODUCT_NAME: FileMaster
-        MARKETING_VERSION: "0.3.1"
+        MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: FileMaster/FileMaster-Bridging-Header.h
+        # IOSurfacePrefetchPages 为私有 SPI，darksword.m 以 extern 声明使用
+        OTHER_LDFLAGS: "-Wl,-U,_IOSurfacePrefetchPages"
     entitlements:
       path: FileMaster.entitlements
 

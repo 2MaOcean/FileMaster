@@ -39,6 +39,7 @@ final class FileBrowserModel: ObservableObject {
     @Published var isSearching = false
 
     private var loadGeneration = 0
+    private var privilegeObserver: NSObjectProtocol?
 
     init(startAt: URL? = nil) {
         let start = startAt
@@ -50,6 +51,28 @@ final class FileBrowserModel: ObservableObject {
             .flatMap(SortField.init) ?? .name
         sortAscending = UserDefaults.standard.object(forKey: "fm.sortAscending") as? Bool ?? true
         reload()
+
+        // Darksword 提权成功后：若停在沙盒目录，自动切到根目录全盘浏览。
+        privilegeObserver = NotificationCenter.default.addObserver(
+            forName: .fmPrivilegeDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handlePrivilegeChange() }
+        }
+    }
+
+    deinit {
+        if let token = privilegeObserver {
+            NotificationCenter.default.removeObserver(token)
+        }
+    }
+
+    private func handlePrivilegeChange() {
+        guard PrivilegeLevel.detect() != .sandbox else { return }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        if let docs, path.path.hasPrefix(docs.path) {
+            path = URL(fileURLWithPath: "/")
+            reload()
+        }
     }
 
     // MARK: - 导航
