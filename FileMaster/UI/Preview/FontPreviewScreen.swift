@@ -63,8 +63,10 @@ struct FontPreviewScreen: View {
         let url = item.url
         Task.detached(priority: .userInitiated) {
             var f: UIFont?
-            if let desc = CTFontManagerCreateFontDescriptorFromURL(url as CFURL)?.takeRetainedValue() {
-                let ct = CTFontCreateWithFontDescriptor(desc, 22, nil)
+            if let data = try? Data(contentsOf: url),
+               let provider = CGDataProvider(data: data as CFData),
+               let cg = CGFont(provider) {
+                let ct = CTFontCreateWithGraphicsFont(cg, 22, nil, nil)
                 f = UIFont(ctFont: ct)
             }
             await MainActor.run { self.font = f }
