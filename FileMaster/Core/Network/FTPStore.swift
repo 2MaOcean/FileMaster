@@ -185,7 +185,7 @@ final class FTPConnection {
         let deadline = Date().addingTimeInterval(deadlineSeconds)
         while true {
             if Date() > deadline { break }
-            let (data, _, isComplete, error) = try await receiveData(conn)
+            let (data, isComplete, _, error) = try await receiveData(conn)
             if let data { out += data }
             if isComplete || error != nil || (data == nil && out.isEmpty) { break }
         }
