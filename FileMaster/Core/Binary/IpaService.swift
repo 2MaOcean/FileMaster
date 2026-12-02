@@ -77,7 +77,7 @@ enum IpaService {
 
     /// 把修改后的 .app 目录重新打包为 ipa（Payload/<name>.app 结构）
     /// 用硬链接构建临时 Payload 布局，零拷贝
-    static func repack(appDir: URL, into dir: URL) throws -> URL {
+    static func repack(appDir: URL, into dir: URL, executableOverride: URL? = nil) throws -> URL {
         let stamp = Int(Date().timeIntervalSince1970)
         let work = dir.appendingPathComponent(".fm_ipa_work_\(stamp)")
         let payloadApp = work.appendingPathComponent("Payload").appendingPathComponent(appDir.lastPathComponent)
@@ -102,6 +102,20 @@ enum IpaService {
                         try fm.copyItem(at: c, to: t)
                     }
                 }
+            }
+        }
+        // 砸壳场景：用解密后的可执行文件替换 Payload 里的原件。
+        // 注意 Payload 里是原文件的硬链接，必须先 unlink 再写入，避免改到原始 App。
+        if let override = executableOverride {
+            let execTarget = payloadApp.appendingPathComponent(
+                IpaService.summary(appDir: appDir)?.executableName ?? appDir.lastPathComponent
+            )
+            if fm.fileExists(atPath: execTarget.path) {
+                try fm.removeItem(at: execTarget)
+            }
+            try fm.copyItem(at: override, to: execTarget)
+            if let ldid = findLdid() {
+                _ = ProcessRunner.run("\(ldid.path) -S \(execTarget.path)")
             }
         }
         return try ArchiveService.createZip(files: [work.appendingPathComponent("Payload")], into: dir)

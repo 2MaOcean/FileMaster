@@ -17,3 +17,5 @@ https://github.com/rooootdev/lara （AGPL-3.0，Copyright (c) lara contributors�
   Host/MachOByteOrder/MachOLoadCommand/DyldSharedCache/dyld_cache_format/
   fixup-chains/CachePatching/CSBlob/CodeDirectory.h）vendor 自 lara 附带的
   ChOma 头文件（licenses/LICENSE_ChOma.md），实现已在 libxpf.dylib 内。
+- decrypt.m/.h（App 解密/砸壳）、TaskRop/vm.m/.h、TaskRop/RemoteCall.h 同样
+  vendor 自 rooootdev/lara（AGPL-3.0），RemoteCall 仅使用其头文件类型声明。

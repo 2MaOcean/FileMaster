@@ -12,6 +12,7 @@
 #import "offsets.h"
 #import "utils.h"
 #import "sbx.h"
+#import "decrypt.h"
 
 // persistence.h 声明的两个符号（launchd 端口转移/恢复）。
 // FileMaster 的集成范围是「仅本进程、无持久化」：不向 launchd 注册 mach 服务，
@@ -88,6 +89,61 @@ static void bridge_progress_trampoline(double progress) {
         return 2;
     }
     return 3;
+}
+
+@end
+
+// MARK: - App 砸壳
+
+static DarkswordLogBlock gDumpLogBlock = nil;
+static DarkswordProgressBlock gDumpProgressBlock = nil;
+
+static void bridge_dump_log_trampoline(const char *message) {
+    DarkswordLogBlock block = gDumpLogBlock;
+    if (block && message) {
+        block([NSString stringWithUTF8String:message]);
+    }
+}
+
+static void bridge_dump_progress_trampoline(double progress) {
+    DarkswordProgressBlock block = gDumpProgressBlock;
+    if (block) {
+        block(progress);
+    }
+}
+
+@implementation DarkswordBridge (Dump)
+
++ (BOOL)isDumpReady {
+    return ds_is_ready() && getuid() == 0;
+}
+
++ (BOOL)isEncryptedBinary:(NSString *)binaryPath {
+    return is_encrypted_path(binaryPath.UTF8String) == 1;
+}
+
++ (int)pidOfProcess:(NSString *)processName {
+    return find_process_pid(processName.UTF8String);
+}
+
++ (int)launchApp:(NSString *)bundleID {
+    return launch_app(bundleID.UTF8String);
+}
+
++ (int)dumpBinary:(NSString *)binaryPath
+      processName:(NSString *)processName
+       outputPath:(NSString *)outputPath {
+    return decrypt_binary(binaryPath.UTF8String, processName.UTF8String, outputPath.UTF8String);
+}
+
++ (void)setDumpLogBlock:(DarkswordLogBlock)block {
+    gDumpLogBlock = block;
+    set_log_callback(block ? bridge_dump_log_trampoline : NULL);
+}
+
++ (void)setDumpProgressBlock:(DarkswordProgressBlock)block {
+    gDumpProgressBlock = block;
+    set_progress_callback(block ? bridge_dump_progress_trampoline : NULL);
 }
 
 @end

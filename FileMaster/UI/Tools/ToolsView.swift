@@ -110,6 +110,15 @@ struct AppDetailScreen: View {
     @Environment(\.presentationMode) private var presentationMode
     @EnvironmentObject var appState: AppState
     @State private var showBrowser = false
+    @State private var showDataBrowser = false
+    @State private var encryptedMark: String = "…"
+    @State private var dumping = false
+    @State private var dumpProgress = 0.0
+    @State private var dumpLog = ""
+
+    private var dumpAvailable: Bool {
+        appState.privilege == .root && DarkswordDump.isReady
+    }
 
     var body: some View {
         NavigationView {
@@ -119,21 +128,45 @@ struct AppDetailScreen: View {
                     row("Bundle ID", app.bundleID)
                     row("版本", app.version)
                     row("类型", app.isSystem ? "系统应用" : "用户应用")
+                    row("加密", encryptedMark)
                     row("路径", app.name)
                 }
                 Section("操作") {
-                    Button {
-                        extract()
-                    } label: {
-                        Label("提取为 IPA", systemImage: "arrow.down.doc")
+                    if dumping {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ProgressView(value: dumpProgress)
+                            Text(dumpLog.components(separatedBy: "\n").last ?? "")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.vertical, 2)
+                    } else {
+                        Button {
+                            extract()
+                        } label: {
+                            Label(
+                                dumpAvailable ? "提取为 IPA（加密自动砸壳）" : "提取为 IPA",
+                                systemImage: "arrow.down.doc"
+                            )
+                        }
                     }
                     NavigationLink(isActive: $showBrowser) {
                         FileListView(startAt: app.bundleURL)
                     } label: {
                         Label("在文件管理器中打开", systemImage: "folder")
                     }
-                    if AppManager.dataContainer(for: app.bundleID) != nil || appState.privilege == .root {
-                        Text("数据容器查找需要 root，可能在后台耗时数秒").font(.caption).foregroundColor(.secondary)
+                    if appState.privilege == .root {
+                        Button {
+                            showDataBrowser = true
+                        } label: {
+                            Label("打开数据容器", systemImage: "shippingbox")
+                        }
+                        Text("数据容器查找需扫描全盘，可能耗时数秒").font(.caption).foregroundColor(.secondary)
+                    }
+                    if dumpAvailable && encryptedMark == "FairPlay 加密" {
+                        Text("砸壳会自动拉起目标 App 并在数秒后从内存转储解密，期间请保持前台。")
+                            .font(.caption).foregroundColor(.secondary)
                     }
                 }
             }
@@ -142,6 +175,23 @@ struct AppDetailScreen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { presentationMode.wrappedValue.dismiss() }
+                }
+            }
+            .sheet(isPresented: $showDataBrowser) {
+                NavigationView {
+                    DataContainerPicker(app: app)
+                }
+                .environmentObject(appState)
+            }
+            .onAppear {
+                Task.detached(priority: .utility) {
+                    let mark: String
+                    if let enc = DarkswordDump.encryptedStatus(app: app) {
+                        mark = enc ? "FairPlay 加密" : "未加密"
+                    } else {
+                        mark = "未知"
+                    }
+                    await MainActor.run { encryptedMark = mark }
                 }
             }
         }
@@ -157,15 +207,116 @@ struct AppDetailScreen: View {
     }
 
     private func extract() {
-        let dir = URL(fileURLWithPath: "/var/mobile/Documents")
+        let root = appState.privilege == .root
+        let dir = URL(fileURLWithPath: root ? "/var/mobile/Documents" : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? NSTemporaryDirectory())
             .appendingPathComponent("ExtractedIPA")
-        Task.detached(priority: .userInitiated) {
-            do {
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let out = try AppManager.extractIPA(app, into: dir)
-                onMessage("已提取：\(out.lastPathComponent)\n（/var/mobile/Documents/ExtractedIPA/）")
-            } catch {
-                onMessage("提取失败：\(error.localizedDescription)")
+
+        // root + 内核原语可用 + FairPlay 加密 → 砸壳提取；否则普通打包
+        if root, dumpAvailable, encryptedMark == "FairPlay 加密" {
+            dumping = true
+            dumpProgress = 0
+            dumpLog = ""
+            Task.detached(priority: .userInitiated) {
+                do {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let out = try DarkswordDump.extractDecryptedIPA(
+                        app: app,
+                        into: dir,
+                        onLog: { line in
+                            DispatchQueue.main.async {
+                                dumpLog += line + "\n"
+                                if dumpLog.count > 20_000 { dumpLog = String(dumpLog.suffix(10_000)) }
+                            }
+                        },
+                        onProgress: { p in
+                            DispatchQueue.main.async { dumpProgress = p }
+                        }
+                    )
+                    await finish("已解密提取：\(out.lastPathComponent)\n（\(dir.path)/）")
+                } catch {
+                    await finish("砸壳失败：\(error.localizedDescription)")
+                }
+            }
+        } else {
+            Task.detached(priority: .userInitiated) {
+                do {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    let out = try AppManager.extractIPA(app, into: dir)
+                    await finish("已提取：\(out.lastPathComponent)\n（\(dir.path)/）")
+                } catch {
+                    await finish("提取失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private func finish(_ msg: String) async {
+        await MainActor.run {
+            dumping = false
+            onMessage(msg)
+        }
+    }
+}
+
+// MARK: - 数据容器选择（root）
+
+struct DataContainerPicker: View {
+    let app: InstalledApp
+    @Environment(\.presentationMode) private var presentationMode
+    @State private var scanning = true
+    @State private var container: URL?
+
+    var body: some View {
+        Group {
+            if scanning {
+                ProgressView("扫描数据容器中…（全盘遍历，可能数秒）")
+            } else if let container {
+                List {
+                    Section {
+                        Text(container.path)
+                            .font(.caption)
+                            .textSelection(.enabled)
+                    }
+                    Section {
+                        NavigationLink {
+                            FileListView(startAt: container)
+                        } label: {
+                            Label("浏览容器目录", systemImage: "folder")
+                        }
+                        NavigationLink {
+                            FileListView(startAt: container.appendingPathComponent("Documents"))
+                        } label: {
+                            Label("Documents", systemImage: "doc")
+                        }
+                        NavigationLink {
+                            FileListView(startAt: container.appendingPathComponent("Library"))
+                        } label: {
+                            Label("Library", systemImage: "books.vertical")
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "shippingbox").font(.largeTitle).foregroundColor(.secondary)
+                    Text("未找到该应用的数据容器").foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle("数据容器")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("关闭") { presentationMode.wrappedValue.dismiss() }
+            }
+        }
+        .onAppear {
+            Task.detached(priority: .userInitiated) {
+                let c = AppManager.dataContainer(for: app.bundleID)
+                await MainActor.run {
+                    container = c
+                    scanning = false
+                }
             }
         }
     }
