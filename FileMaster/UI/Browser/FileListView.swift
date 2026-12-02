@@ -268,7 +268,7 @@ struct FileListView: View {
                         Button {
                             switchTab(idx)
                         } label: {
-                            Text(url == "/" ? "/" : (url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent))
+                            Text(url.path == "/" ? "/" : (url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent))
                                 .font(.caption)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)

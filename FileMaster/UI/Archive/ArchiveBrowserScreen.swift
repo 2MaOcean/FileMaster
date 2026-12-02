@@ -1,5 +1,7 @@
 import SwiftUI
 
+private typealias ZipEntry = ArchiveService.ZipEntry
+
 /// ZIP 包内直接浏览（不解压；可编辑单文件并写回）
 struct ArchiveBrowserScreen: View {
     let archive: FileItem

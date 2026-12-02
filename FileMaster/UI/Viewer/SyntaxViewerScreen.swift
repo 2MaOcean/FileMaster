@@ -38,82 +38,89 @@ enum SyntaxHighlighter {
         }
     }
 
-    /// 行级高亮：字符串、注释、关键字、数字
-    static func attributedLine(_ line: String, lang: Lang) -> AttributedString {
-        var s = AttributedString(line.isEmpty ? " " : line)
-        s.foregroundColor = UIColor.secondaryLabel
-        guard lang != .none else { return s }
+    typealias Seg = (text: String, color: UIColor)
 
+    /// 行级高亮：输出着色片段（字符串/注释/关键字/数字/普通）
+    static func segments(_ line: String, lang: Lang) -> [Seg] {
+        guard lang != .none, !line.isEmpty else {
+            return [(line.isEmpty ? " " : line, UIColor.secondaryLabel)]
+        }
         let kw = keywords(lang)
         let chars = Array(line)
-        var i = 0
-        var ranges: [(Range<Int>, Color)] = []
+        var segs: [Seg] = []
+        var plain = ""
 
-        func commentStart() -> Int? {
-            switch lang {
-            case .swift, .js, .clike: return line.range(of: "//")?.lowercasedOffset
-            case .python, .shell: return line.range(of: "#")?.lowercasedOffset
-            default: return nil
+        var commentAt = -1
+        switch lang {
+        case .swift, .js, .clike:
+            if let r = line.range(of: "//") {
+                commentAt = line.distance(from: line.startIndex, to: r.lowerBound)
             }
+        case .python, .shell:
+            if let r = line.range(of: "#") {
+                commentAt = line.distance(from: line.startIndex, to: r.lowerBound)
+            }
+        default:
+            break
         }
 
-        if let cs = commentStart(), cs >= 0 {
-            ranges.append((cs..<chars.count, UIColor.systemGreen))
-            apply(ranges, to: &s)
-            return s
-        }
-
-        var start: Int? = nil
+        var i = 0
         while i < chars.count {
+            if commentAt >= 0, i >= commentAt {
+                if !plain.isEmpty { segs.append((plain, UIColor.label)); plain = "" }
+                segs.append((String(chars[commentAt...]), UIColor.systemGreen))
+                return segs
+            }
             let c = chars[i]
             if c == "\"" || c == "'" {
+                if !plain.isEmpty { segs.append((plain, UIColor.label)); plain = "" }
                 var j = i + 1
                 while j < chars.count, chars[j] != c {
                     if chars[j] == "\\" { j += 1 }
                     j += 1
                 }
-                ranges.append((i..<min(j + 1, chars.count), UIColor.systemRed))
-                i = j + 1
-                start = nil
+                let end = min(j + 1, chars.count)
+                segs.append((String(chars[i..<end]), UIColor.systemRed))
+                i = end
                 continue
             }
-            if c.isNumber, start == nil {
+            if c.isNumber {
+                if !plain.isEmpty { segs.append((plain, UIColor.label)); plain = "" }
                 var j = i
                 while j < chars.count, chars[j].isNumber || chars[j] == "." { j += 1 }
-                ranges.append((i..<j, UIColor.systemOrange))
+                segs.append((String(chars[i..<j]), UIColor.systemOrange))
                 i = j
                 continue
             }
             if c.isLetter || c == "_" {
-                if start == nil { start = i }
-            } else {
-                if let st = start {
-                    let word = String(chars[st..<i])
-                    if kw.contains(word) { ranges.append((st..<i, UIColor.systemIndigo)) }
-                    start = nil
+                if !plain.isEmpty { segs.append((plain, UIColor.label)); plain = "" }
+                var j = i
+                while j < chars.count, chars[j].isLetter || chars[j] == "_" || chars[j].isNumber { j += 1 }
+                let word = String(chars[i..<j])
+                if kw.contains(word) {
+                    segs.append((word, UIColor.systemIndigo))
+                } else {
+                    segs.append((word, UIColor.label))
                 }
+                i = j
+                continue
             }
+            plain.append(c)
             i += 1
         }
-        if let st = start, st < chars.count {
-            let word = String(chars[st...])
-            if kw.contains(word) { ranges.append((st..<chars.count, UIColor.systemIndigo)) }
-        }
-        apply(ranges, to: &s)
-        return s
+        if !plain.isEmpty { segs.append((plain, UIColor.label)) }
+        if segs.isEmpty { segs.append((" ", UIColor.secondaryLabel)) }
+        return segs
     }
 
-    private static func apply(_ ranges: [(Range<Int>, Color)], to s: inout AttributedString) {
-        for (r, color) in ranges {
-            guard let lower = s.index(s.startIndex, offsetBy: r.lowerBound, limitedBy: s.endIndex),
-                  let upper = s.index(s.startIndex, offsetBy: min(r.upperBound, charsCount(s)), limitedBy: s.endIndex),
-                  lower <= upper else { continue }
-            s[lower..<upper].foregroundColor = color
+    static func attributedLine(_ line: String, lang: Lang) -> AttributedString {
+        var out = AttributedString()
+        for seg in segments(line, lang: lang) {
+            var part = AttributedString(seg.text)
+            part.foregroundColor = seg.color
+            out += part
         }
-    }
-
-    private static func charsCount(_ s: AttributedString) -> Int {
-        s.characters.count
+        return out
     }
 }
 

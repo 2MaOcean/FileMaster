@@ -89,7 +89,7 @@ final class PTYSession {
         let data = Data(text.utf8)
         data.withUnsafeBytes { ptr in
             guard let base = ptr.baseAddress else { return }
-            _ = write(masterFD, base, data.count)
+            _ = Darwin.write(masterFD, base, data.count)
         }
     }
 
