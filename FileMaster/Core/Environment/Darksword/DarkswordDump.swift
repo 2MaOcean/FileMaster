@@ -48,13 +48,13 @@ enum DarkswordDump {
         }
 
         // 1) 找目标进程；没有就拉起并等待
-        var pid = DarkswordBridge.pidOfProcess(execName)
+        var pid = DarkswordBridge.pid(ofProcess: execName)
         if pid <= 0 {
             onLog("[dump] 目标未运行，正在拉起 \(app.bundleID) …")
             _ = DarkswordBridge.launchApp(app.bundleID)
             for _ in 0..<16 {
                 usleep(600_000)
-                pid = DarkswordBridge.pidOfProcess(execName)
+                pid = DarkswordBridge.pid(ofProcess: execName)
                 if pid > 0 { break }
             }
         }
@@ -63,7 +63,7 @@ enum DarkswordDump {
         }
 
         // 2) 内核转储解密二进制
-        let dumpURL = dir.appendingPathComponent(".fm_dump_\(Int(Date.timeIntervalSince1970))")
+        let dumpURL = dir.appendingPathComponent(".fm_dump_\(Int(Date().timeIntervalSince1970))")
         defer { try? FileManager.default.removeItem(at: dumpURL) }
         onLog("[dump] pid=\(pid)，开始转储解密…")
         let rc = DarkswordBridge.dumpBinary(execPath, processName: execName, outputPath: dumpURL.path)
