@@ -361,6 +361,46 @@ enum Tar {
 enum ArchiveService {
     static let fm = FileManager.default
 
+    // MARK: ZIP 包内直接浏览（不解压）
+
+    struct ZipEntry: Identifiable, Hashable {
+        let path: String
+        let isDirectory: Bool
+        let size: Int64
+        var id: String { path }
+        var name: String { path.components(separatedBy: "/").last ?? path }
+    }
+
+    /// 列出 zip 内全部条目
+    static func zipEntries(_ url: URL) throws -> [ZipEntry] {
+        let archive = try Archive(url: url, accessMode: .read)
+        return archive.map { entry in
+            let isDir = entry.type == .directory || entry.path.hasSuffix("/")
+            return ZipEntry(path: entry.path, isDirectory: isDir, size: Int64(entry.uncompressedSize))
+        }
+    }
+
+    /// 解压单个条目到目标目录，返回落盘文件
+    static func extractEntry(_ url: URL, entryPath: String, into dir: URL) throws -> URL {
+        let archive = try Archive(url: url, accessMode: .read)
+        guard let entry = archive.first(where: { $0.path == entryPath }) else {
+            throw FileOpError.sourceNotFound(entryPath)
+        }
+        let dest = dir.appendingPathComponent((entryPath as NSString).lastPathComponent)
+        _ = try archive.extract(entry, to: dest)
+        return dest
+    }
+
+    /// 把修改后的文件写回 zip（删除旧条目 + 追加）
+    static func updateEntry(_ url: URL, entryPath: String, from local: URL) throws {
+        let archive = try Archive(url: url, accessMode: .update)
+        if let old = archive.first(where: { $0.path == entryPath }) {
+            try archive.remove(old)
+        }
+        let base = local.deletingLastPathComponent()
+        try archive.addEntry(with: entryPath, relativeTo: base)
+    }
+
     static func isArchive(_ item: FileItem) -> Bool {
         archiveKind(of: item.url) != nil
     }

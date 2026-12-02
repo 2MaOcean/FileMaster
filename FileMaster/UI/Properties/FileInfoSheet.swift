@@ -14,6 +14,9 @@ struct FileInfoSheet: View {
     @State private var applied = false
     @State private var errorText = ""
     @State private var showError = false
+    @State private var hashes: (md5: String, sha1: String, sha256: String)?
+    @State private var computingHash = false
+    @State private var modDate = Date()
 
     var body: some View {
         NavigationView {
@@ -51,6 +54,23 @@ struct FileInfoSheet: View {
                 Section {
                     Button(appState.isBookmarked(item.url) ? "从收藏移除" : "加入收藏") {
                         appState.toggleBookmark(item.url)
+                    }
+                }
+
+                Section(header: Text("修改时间（touch）")) {
+                    DatePicker("修改时间", selection: $modDate, displayedComponents: [.date, .hourAndMinute])
+                    Button("应用") { applyModDate() }
+                }
+
+                Section(header: Text("校验（≤256MB）")) {
+                    if let hashes {
+                        Text(hashes.md5).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+                        Text("SHA-1: " + hashes.sha1).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+                        Text("SHA-256: " + hashes.sha256).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+                    } else if computingHash {
+                        HStack { ProgressView(); Text("计算中…").font(.footnote).foregroundColor(.secondary) }
+                    } else if !item.isDirectory {
+                        Button("计算 MD5 / SHA") { computeHashes() }
                     }
                 }
 
@@ -104,6 +124,33 @@ struct FileInfoSheet: View {
         } catch {
             errorText = error.localizedDescription
             showError = true
+        }
+    }
+
+    private func applyModDate() {
+        do {
+            try FileOperations.setModDate(item.url, date: modDate)
+            applied = true
+        } catch {
+            errorText = error.localizedDescription
+            showError = true
+        }
+    }
+
+    private func computeHashes() {
+        computingHash = true
+        let url = item.url
+        Task.detached(priority: .userInitiated) {
+            let h = try? ChecksumService.hashes(for: url)
+            await MainActor.run {
+                computingHash = false
+                if let h {
+                    hashes = h
+                } else {
+                    errorText = "校验失败（文件过大或不可读）"
+                    showError = true
+                }
+            }
         }
     }
 

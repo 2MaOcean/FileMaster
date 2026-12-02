@@ -123,6 +123,12 @@ enum FileOperations {
         return dest
     }
 
+    // MARK: - 时间
+
+    static func setModDate(_ url: URL, date: Date) throws {
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+    }
+
     // MARK: - 权限 / 所有者
 
     /// modeOctal 形如 "755"

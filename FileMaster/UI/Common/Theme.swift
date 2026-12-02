@@ -1,11 +1,21 @@
 import SwiftUI
 
-/// 鲜亮扁平主题（无液态玻璃）
+/// 鲜亮扁平主题（无液态玻璃；深浅色自适应）
 enum Theme {
+    private static func dynamic(light: UIColor, dark: UIColor) -> Color {
+        Color(UIColor { trait in
+            trait.userInterfaceStyle == .dark ? dark : light
+        })
+    }
+
     static let accent = Color(red: 0.29, green: 0.35, blue: 0.96)      // 亮靛蓝
-    static let accentSoft = Color(red: 0.88, green: 0.90, blue: 1.00)
-    static let cardBg = Color.white
-    static let pageBg = Color(red: 0.96, green: 0.97, blue: 0.99)
+    static let accentSoft = dynamic(
+        light: UIColor(red: 0.88, green: 0.90, blue: 1.00, alpha: 1),
+        dark: UIColor(red: 0.18, green: 0.20, blue: 0.34, alpha: 1))
+    static let cardBg = dynamic(light: .white, dark: UIColor(white: 0.11, alpha: 1))
+    static let pageBg = dynamic(
+        light: UIColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1),
+        dark: UIColor(white: 0.07, alpha: 1))
 
     static let folder = Color(red: 0.16, green: 0.52, blue: 1.00)
     static let image = Color(red: 0.10, green: 0.76, blue: 0.45)

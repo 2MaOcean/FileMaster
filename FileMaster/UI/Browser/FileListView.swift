@@ -32,6 +32,13 @@ struct FileListView: View {
     @State private var compareTarget: FileItem?
     @State private var shareTarget: ShareTarget?
     @State private var fontTarget: FileItem?
+    @State private var zipBrowseTarget: FileItem?
+    @State private var syntaxTarget: FileItem?
+    @State private var openInTarget: FileItem?
+    @State private var showBatchRename = false
+    @State private var batchRenameFiles: [URL] = []
+    @State private var tabs: [URL] = []
+    @State private var activeTab = 0
 
     init(startAt: URL? = nil) {
         _model = StateObject(wrappedValue: FileBrowserModel(startAt: startAt))
@@ -47,6 +54,7 @@ struct FileListView: View {
 
     private var mainContent: some View {
         VStack(spacing: 0) {
+            tabBar
             BreadcrumbBar(
                 breadcrumb: model.breadcrumb,
                 canGoUp: model.canGoUp,
@@ -68,6 +76,12 @@ struct FileListView: View {
 
     var body: some View {
         mainContent
+            .onAppear {
+                if tabs.isEmpty { tabs = [model.path] }
+            }
+            .onReceive(model.$path) { p in
+                if activeTab < tabs.count { tabs[activeTab] = p }
+            }
             .onChange(of: searchText) { q in scheduleSearch(q) }
             .refreshable { clearSearch(); model.reload() }
             .alert("操作失败", isPresented: $showError) {
@@ -82,6 +96,12 @@ struct FileListView: View {
             .sheet(item: $previewTarget) { PreviewScreen(item: $0) }
             .sheet(item: $hexTarget) { HexScreen(item: $0) }
             .sheet(item: $fontTarget) { FontPreviewScreen(item: $0) }
+            .sheet(item: $zipBrowseTarget) { ArchiveBrowserScreen(archive: $0) }
+            .sheet(item: $syntaxTarget) { SyntaxViewerScreen(item: $0) }
+            .sheet(item: $openInTarget) { OpenInView(url: $0.url) }
+            .sheet(isPresented: $showBatchRename) {
+                RenameBatchScreen(files: batchRenameFiles, onDone: { model.reload() })
+            }
             .sheet(item: $ipaToolTarget) { IpaToolboxScreen(item: $0) }
             .sheet(item: $machOTarget) { MachOViewerScreen(item: $0) }
             .sheet(item: $compareTarget) { CompareScreen(first: $0) }
@@ -238,6 +258,72 @@ struct FileListView: View {
         }
     }
 
+    // MARK: - 标签栏
+
+    private var tabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(tabs.enumerated()), id: \.offset) { idx, url in
+                    HStack(spacing: 4) {
+                        Button {
+                            switchTab(idx)
+                        } label: {
+                            Text(url == "/" ? "/" : (url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent))
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(idx == activeTab ? Theme.accentSoft : Color(UIColor.tertiarySystemBackground))
+                                .cornerRadius(6)
+                        }
+                        if idx == activeTab, tabs.count > 1 {
+                            Button {
+                                closeTab(idx)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+                Button {
+                    addTab()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .background(Color(UIColor.tertiarySystemBackground))
+                        .cornerRadius(6)
+                }
+            }
+            .padding(.horizontal, 8)
+        }
+        .frame(height: 30)
+        .background(Color(UIColor.secondarySystemBackground))
+    }
+
+    private func switchTab(_ idx: Int) {
+        guard idx < tabs.count else { return }
+        activeTab = idx
+        clearSearch()
+        model.navigate(to: tabs[idx])
+    }
+
+    private func addTab() {
+        tabs.append(model.path)
+        activeTab = tabs.count - 1
+    }
+
+    private func closeTab(_ idx: Int) {
+        guard tabs.count > 1, idx < tabs.count else { return }
+        tabs.remove(at: idx)
+        activeTab = max(0, min(activeTab, tabs.count - 1))
+        if activeTab < tabs.count {
+            model.navigate(to: tabs[activeTab])
+        }
+    }
+
     // MARK: - 底部操作条
 
     @ViewBuilder private var bottomBar: some View {
@@ -254,6 +340,11 @@ struct FileListView: View {
                 Button("压缩") {
                     compressTargets = Array(model.selection)
                     showCompressChoice = true
+                }
+                Button("重命名") {
+                    batchRenameFiles = Array(model.selection).sorted { $0.path < $1.path }
+                    showBatchRename = true
+                    model.clearSelection()
                 }
                 Button("分享") {
                     shareTarget = ShareTarget(urls: Array(model.selection).sorted { $0.path < $1.path })
@@ -357,6 +448,14 @@ struct FileListView: View {
             fontTarget = item
             return
         }
+        if ext == "zip" {
+            zipBrowseTarget = item
+            return
+        }
+        if SyntaxHighlighter.lang(for: ext) != .none {
+            syntaxTarget = item
+            return
+        }
         switch FileKind.mediaKind(of: item.url) {
         case .image, .video, .audio, .pdf:
             previewTarget = item
@@ -419,6 +518,14 @@ struct FileListView: View {
             }
             Button { compareTarget = item } label: {
                 Label("与另一文件比较", systemImage: "square.split.2x1")
+            }
+            if item.url.pathExtension.lowercased() == "zip" {
+                Button { zipBrowseTarget = item } label: {
+                    Label("浏览压缩包", systemImage: "doc.zipper")
+                }
+            }
+            Button { openInTarget = item } label: {
+                Label("用其他应用打开", systemImage: "square.and.arrow.up.on.square")
             }
         }
         if ArchiveService.isArchive(item) {
