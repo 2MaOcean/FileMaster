@@ -31,6 +31,7 @@ struct FileListView: View {
     @State private var machOTarget: FileItem?
     @State private var compareTarget: FileItem?
     @State private var shareTarget: ShareTarget?
+    @State private var fontTarget: FileItem?
 
     init(startAt: URL? = nil) {
         _model = StateObject(wrappedValue: FileBrowserModel(startAt: startAt))
@@ -80,6 +81,7 @@ struct FileListView: View {
             .sheet(item: $editorTarget) { TextEditorScreen(url: $0.url) }
             .sheet(item: $previewTarget) { PreviewScreen(item: $0) }
             .sheet(item: $hexTarget) { HexScreen(item: $0) }
+            .sheet(item: $fontTarget) { FontPreviewScreen(item: $0) }
             .sheet(item: $ipaToolTarget) { IpaToolboxScreen(item: $0) }
             .sheet(item: $machOTarget) { MachOViewerScreen(item: $0) }
             .sheet(item: $compareTarget) { CompareScreen(first: $0) }
@@ -343,8 +345,18 @@ struct FileListView: View {
         }
     }
 
+    private var trashRoot: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(".Trash")
+    }
+
     private func openFile(_ item: FileItem) {
         appState.noteRecent(item.url)
+        let ext = item.url.pathExtension.lowercased()
+        if ["ttf", "otf"].contains(ext) {
+            fontTarget = item
+            return
+        }
         switch FileKind.mediaKind(of: item.url) {
         case .image, .video, .audio, .pdf:
             previewTarget = item
@@ -464,9 +476,10 @@ struct FileListView: View {
     }
 
     private func deleteItems(_ urls: [URL]) {
+        let trash = trashRoot
         Task.detached(priority: .userInitiated) {
             do {
-                try FileOperations.delete(urls)
+                try FileOperations.moveToTrash(urls, trashRoot: trash)
                 await MainActor.run {
                     model.clearSelection()
                     model.reload()

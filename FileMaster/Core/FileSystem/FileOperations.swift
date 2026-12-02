@@ -52,11 +52,31 @@ enum FileOperations {
         try fm.moveItem(at: url, to: dest)
     }
 
-    // MARK: - 删除
+    // MARK: - 删除 / 回收站
 
     static func delete(_ urls: [URL]) throws {
         for url in urls {
             try fm.removeItem(at: url)
+        }
+    }
+
+    /// 移入回收站（同卷 rename 极快；跨卷回退复制+删除；再失败直接删）
+    static func moveToTrash(_ urls: [URL], trashRoot: URL) throws {
+        try fm.createDirectory(at: trashRoot, withIntermediateDirectories: true)
+        let stamp = Int(Date().timeIntervalSince1970 * 1000)
+        for (i, url) in urls.enumerated() {
+            let dest = trashRoot.appendingPathComponent("\(stamp)_\(i)_\(url.lastPathComponent)")
+            if Darwin.rename(url.path, dest.path) == 0 { continue }
+            if errno == EXDEV {
+                do {
+                    try fm.copyItem(at: url, to: dest)
+                    try fm.removeItem(at: url)
+                } catch {
+                    try fm.removeItem(at: url)
+                }
+            } else {
+                try fm.removeItem(at: url)
+            }
         }
     }
 

@@ -11,6 +11,11 @@ struct ToolsView: View {
                 } label: {
                     Label("应用管理", systemImage: "square.grid.3x3.fill")
                 }
+                NavigationLink {
+                    TrashScreen()
+                } label: {
+                    Label("回收站", systemImage: "trash")
+                }
             }
             Section(header: Text("网络")) {
                 NavigationLink {

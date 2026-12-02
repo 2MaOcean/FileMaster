@@ -21,6 +21,9 @@ struct TextEditorScreen: View {
     @State private var notWritable = false
     @State private var errorText = ""
     @State private var showError = false
+    @State private var showFind = false
+    @State private var findText = ""
+    @State private var replaceText = ""
 
     private let maxTextSize = 8 * 1024 * 1024
 
@@ -36,11 +39,16 @@ struct TextEditorScreen: View {
                             .foregroundColor(.secondary)
                     }
                 } else if loaded {
-                    TextEditor(text: $text)
-                        .font(.system(size: 13, design: .monospaced))
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-                        .disabled(notWritable)
+                    VStack(spacing: 0) {
+                        TextEditor(text: $text)
+                            .font(.system(size: 13, design: .monospaced))
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
+                            .disabled(notWritable)
+                        if showFind {
+                            findBar
+                        }
+                    }
                 } else {
                     ProgressView()
                 }
@@ -56,6 +64,12 @@ struct TextEditorScreen: View {
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if saving { ProgressView() }
+                    Button {
+                        showFind.toggle()
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .disabled(!loaded)
                     Button("保存") { save() }
                         .disabled(!loaded || tooLarge || saving || text == originalText || notWritable)
                 }
@@ -68,6 +82,42 @@ struct TextEditorScreen: View {
             .onAppear { load() }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private var matchCount: Int {
+        guard !findText.isEmpty else { return 0 }
+        return text.components(separatedBy: findText).count - 1
+    }
+
+    private var findBar: some View {
+        HStack(spacing: 8) {
+            TextField("查找", text: $findText)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .font(.system(size: 13, design: .monospaced))
+                .textFieldStyle(.roundedBorder)
+            Text("\(matchCount)")
+                .font(.caption)
+                .foregroundColor(matchCount > 0 ? .green : .secondary)
+                .frame(width: 30)
+            TextField("替换为", text: $replaceText)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .font(.system(size: 13, design: .monospaced))
+                .textFieldStyle(.roundedBorder)
+            Button("全部替换", action: replaceAll)
+                .font(.caption)
+                .disabled(findText.isEmpty || notWritable)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(Color(UIColor.tertiarySystemBackground))
+    }
+
+    private func replaceAll() {
+        guard !findText.isEmpty else { return }
+        text = text.replacingOccurrences(of: findText, with: replaceText)
     }
 
     private func load() {
