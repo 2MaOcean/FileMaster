@@ -71,7 +71,7 @@ final class FTPConnection {
 
     func disconnect() {
         if let c = control {
-            try? c.send(content: Data("QUIT\r\n".utf8))
+            try? c.send(content: Data("QUIT\r\n".utf8), contentContext: nil, isComplete: true, completion: .contentProcessed { _ in })
             c.cancel()
         }
         control = nil
@@ -81,7 +81,7 @@ final class FTPConnection {
         guard let c = control else { throw FTPError.dataFailed }
         let payload = Data((line + "\r\n").utf8)
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            c.send(content: payload, contentType: nil, isComplete: true, completion: .contentProcessed { error in
+            c.send(content: payload, contentContext: nil, isComplete: true, completion: .contentProcessed { error in
                 if let error { cont.resume(throwing: error) } else { cont.resume() }
             })
         }
@@ -203,7 +203,7 @@ final class FTPConnection {
 
     private func sendData(_ conn: NWConnection, _ data: Data) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            conn.send(content: data, contentType: nil, isComplete: true, completion: .contentProcessed { error in
+            conn.send(content: data, contentContext: nil, isComplete: true, completion: .contentProcessed { error in
                 if let error { cont.resume(throwing: error) } else { cont.resume() }
             })
         }

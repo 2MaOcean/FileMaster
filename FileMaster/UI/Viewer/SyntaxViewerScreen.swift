@@ -161,14 +161,7 @@ struct SyntaxViewerScreen: View {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(lines.enumerated()), id: \.offset) { idx, line in
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Text("\(idx + 1)")
-                                            .foregroundColor(.secondary.opacity(0.5))
-                                            .frame(width: 42, alignment: .trailing)
-                                        line
-                                    }
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .padding(.vertical, 1)
+                                    codeLine(idx: idx, line: line)
                                 }
                             }
                             .padding(8)
@@ -203,6 +196,17 @@ struct SyntaxViewerScreen: View {
             .onAppear { load() }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func codeLine(idx: Int, line: AttributedString) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text("\(idx + 1)")
+                .foregroundColor(.secondary.opacity(0.5))
+                .frame(width: 42, alignment: .trailing)
+            line
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .padding(.vertical, 1)
     }
 
     private func load() {
