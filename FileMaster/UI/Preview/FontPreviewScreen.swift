@@ -68,9 +68,13 @@ struct FontPreviewScreen: View {
             var name: String?
             var cfError: Unmanaged<CFError>?
             // .process 作用域：仅本进程可见，App 退出自动失效
-            if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &cfError) {
-                let ct = CTFontCreateWithURL(url as CFURL, 22, nil)
-                name = CTFontCopyPostScriptName(ct) as String
+            // 注：CTFontCreateWithURL / CTFontManagerCreateFontDescriptorFromURL 均未导入 Swift，
+            //     PostScript 名直接从 CGFont 取。
+            if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &cfError),
+               let data = try? Data(contentsOf: url),
+               let provider = CGDataProvider(data: data as CFData),
+               let cg = CGFont(provider) {
+                name = cg.postScriptName
             }
             await MainActor.run { self.fontName = name }
         }
