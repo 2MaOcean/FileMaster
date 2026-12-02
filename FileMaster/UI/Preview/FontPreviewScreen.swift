@@ -74,7 +74,7 @@ struct FontPreviewScreen: View {
                let data = try? Data(contentsOf: url),
                let provider = CGDataProvider(data: data as CFData),
                let cg = CGFont(provider) {
-                name = cg.postScriptName
+                name = cg.postScriptName as String?
             }
             await MainActor.run { self.fontName = name }
         }
