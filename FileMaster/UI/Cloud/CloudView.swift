@@ -45,6 +45,8 @@ struct CloudHomeScreen: View {
     @State private var providers: [FSProviderStore.Entry] = FSProviderStore.all()
     @State private var showFolderPicker = false
     @State private var showFileLinkPicker = false
+    @State private var ftps: [FTPAccount] = FTPAccountStore.all()
+    @State private var showFTPAdd = false
 
     private var oneDrive: OneDriveStore { OneDriveStore.shared }
     private var oneDriveReady: Bool { oneDrive.isConfigured }
@@ -137,6 +139,36 @@ struct CloudHomeScreen: View {
                         }
                     }
                 }
+
+                ForEach(ftps) { account in
+                    NavigationLink {
+                        CloudBrowserScreen(
+                            store: FTPStore(host: account.host,
+                                            port: UInt16(account.port) ?? 21,
+                                            user: account.user,
+                                            pass: FTPAccountStore.password(for: account) ?? ""),
+                            dir: "")
+                    } label: {
+                        HStack {
+                            Image(systemName: "network").foregroundColor(Theme.code)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.name.isEmpty ? account.host : account.name)
+                                Text("\(account.user)@\(account.host):\(account.port)").font(.caption).foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            var list = ftps
+                            list.removeAll { $0.id == account.id }
+                            FTPAccountStore.save(list)
+                            ftps = list
+                            Keychain.delete("ftp.pass|\(account.id)")
+                        } label: {
+                            Label("删除", systemImage: "trash")
+                        }
+                    }
+                }
             }
 
             Section(header: Text("从「文件」App 导入"),
@@ -170,6 +202,11 @@ struct CloudHomeScreen: View {
                     Label("添加 WebDAV（坚果云 / Nextcloud / 群晖…）", systemImage: "externaldrive.badge.plus")
                 }
                 Button {
+                    showFTPAdd = true
+                } label: {
+                    Label("添加 FTP 服务器", systemImage: "network")
+                }
+                Button {
                     showOneDriveSetup = true
                 } label: {
                     Label(oneDriveReady ? "重新连接 OneDrive" : "连接 OneDrive",
@@ -184,6 +221,14 @@ struct CloudHomeScreen: View {
                 list.append(account)
                 WebDAVAccountStore.save(list)
                 webdavs = list
+            }
+        }
+        .sheet(isPresented: $showFTPAdd) {
+            FTPAddSheet { account in
+                var list = ftps
+                list.append(account)
+                FTPAccountStore.save(list)
+                ftps = list
             }
         }
         .sheet(isPresented: $showOneDriveSetup) {
@@ -337,6 +382,63 @@ struct WebDAVAddSheet: View {
                                     server: s,
                                     user: user.trimmingCharacters(in: .whitespaces))
         Keychain.set(pass, forKey: "webdav.pass|\(account.id)")
+        onAdd(account)
+        presentationMode.wrappedValue.dismiss()
+    }
+}
+
+// MARK: - FTP 添加
+
+struct FTPAddSheet: View {
+    var onAdd: (FTPAccount) -> Void
+    @Environment(\.presentationMode) private var presentationMode
+
+    @State private var name = ""
+    @State private var host = ""
+    @State private var portText = "21"
+    @State private var user = ""
+    @State private var pass = ""
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("FTP 服务器"),
+                        footer: Text("被动模式，明文传输（FTPS 暂不支持）。建议仅用于局域网或可信网络。")) {
+                    TextField("备注名（可选）", text: $name)
+                    TextField("主机，如 192.168.1.10", text: $host)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                    TextField("端口", text: $portText)
+                        .keyboardType(.numberPad)
+                    TextField("用户名", text: $user)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                    SecureField("密码", text: $pass)
+                }
+            }
+            .navigationTitle("添加 FTP")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { presentationMode.wrappedValue.dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }
+                        .disabled(host.isEmpty || user.isEmpty)
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func save() {
+        let account = FTPAccount(
+            name: name.trimmingCharacters(in: .whitespaces),
+            host: host.trimmingCharacters(in: .whitespaces),
+            port: Int(portText) ?? 21,
+            user: user.trimmingCharacters(in: .whitespaces))
+        Keychain.set(pass, forKey: "ftp.pass|\(account.id)")
         onAdd(account)
         presentationMode.wrappedValue.dismiss()
     }

@@ -427,64 +427,135 @@ struct ShareScreen: View {
     }
 }
 
-// MARK: - 命令执行器
+// MARK: - 交互式终端（pty + sh）
 
 struct TerminalScreen: View {
-    @State private var command = ""
+    @StateObject private var session = TerminalViewModel()
+    @State private var input = ""
     @State private var output = ""
-    @State private var running = false
-
-    private var supported: Bool { ProcessRunner.isAvailable() }
+    @State private var started = false
+    @State private var errorText = ""
+    @State private var showError = false
 
     var body: some View {
         VStack(spacing: 0) {
-            if !supported {
-                Text("当前为沙盒环境，无法执行命令（需要越狱 / TrollStore）")
-                    .font(.caption).foregroundColor(.orange)
-                    .padding(.vertical, 6)
+            HStack {
+                Circle().fill(session.running ? .green : .secondary).frame(width: 8, height: 8)
+                Text(session.running ? "sh 会话运行中（ANSI 码按原文显示）" : "会话未运行")
+                    .font(.caption).foregroundColor(.secondary)
+                Spacer()
+                if session.running {
+                    Button("结束", role: .destructive) {
+                        session.stop()
+                        output += "\n[已手动结束]\n"
+                    }
+                    .font(.caption)
+                }
             }
-            ScrollView {
-                Text(output.isEmpty ? "（输出显示在这里）" : output)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(output.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
-                    .textSelection(.enabled)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(Color(UIColor.tertiarySystemBackground))
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Text(output.isEmpty ? "（终端输出显示在这里）" : output)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(output.isEmpty ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                        .textSelection(.enabled)
+                        .id("bottom")
+                }
+                .background(Color(UIColor.secondarySystemBackground))
+                .onChange(of: output, perform: { _ in
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                })
             }
-            .background(Color(UIColor.secondarySystemBackground))
+
             HStack(spacing: 8) {
-                TextField("输入命令，如 ls /var/mobile", text: $command)
+                TextField(session.running ? "输入命令…" : "先启动会话", text: $input)
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
                     .font(.system(.footnote, design: .monospaced))
-                    .onSubmit { run() }
-                if running {
-                    ProgressView()
+                    .onSubmit { submit() }
+                if session.running {
+                    Button("发送") { submit() }
+                        .disabled(input.isEmpty)
                 } else {
-                    Button("运行") { run() }
-                        .disabled(command.isEmpty || !supported)
+                    Button("启动 sh") { start() }
                 }
             }
             .padding(8)
             .background(Color(UIColor.tertiarySystemBackground))
         }
-        .navigationTitle("命令执行器")
+        .navigationTitle("终端")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("提示", isPresented: $showError) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(errorText)
+        }
+        .onDisappear {
+            session.stop()
+        }
     }
 
-    private func run() {
-        let cmd = command.trimmingCharacters(in: .whitespaces)
-        guard !cmd.isEmpty else { return }
-        running = true
-        output += "$ \(cmd)\n"
-        command = ""
-        Task.detached(priority: .userInitiated) {
-            let result = ProcessRunner.run(cmd)
-            await MainActor.run {
-                output += result
-                if !result.hasSuffix("\n") { output += "\n" }
-                running = false
+    private func start() {
+        guard !started else { return }
+        started = true
+        session.onAppend = { text in
+            DispatchQueue.main.async {
+                output += text
+                if output.count > 200_000 {
+                    output = String(output.suffix(100_000))
+                }
             }
         }
+        session.onTerminate = {
+            DispatchQueue.main.async {
+                output += "\n[会话已结束]\n"
+            }
+        }
+        if let err = session.start() {
+            errorText = err
+            showError = true
+            started = false
+        }
+    }
+
+    private func submit() {
+        let line = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return }
+        session.writeLine(line)
+        input = ""
+    }
+}
+
+/// 终端会话视图模型（供 SwiftUI 持有）
+final class TerminalViewModel: ObservableObject {
+    private var pty: PTYSession?
+    var onAppend: ((String) -> Void)?
+    var onTerminate: (() -> Void)?
+
+    var running: Bool { pty?.running == true }
+
+    func start() -> String? {
+        let p = PTYSession()
+        pty = p
+        p.onOutput = { [weak self] text in
+            self?.onAppend?(text)
+        }
+        p.onExit = { [weak self] in
+            self?.onTerminate?()
+        }
+        return p.start()
+    }
+
+    func writeLine(_ text: String) {
+        pty?.writeLine(text)
+    }
+
+    func stop() {
+        pty?.stop()
     }
 }

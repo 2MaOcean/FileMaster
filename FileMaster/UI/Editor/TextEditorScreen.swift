@@ -25,7 +25,7 @@ struct TextEditorScreen: View {
     @State private var findText = ""
     @State private var replaceText = ""
 
-    private let maxTextSize = 8 * 1024 * 1024
+    private let maxTextSize = 32 * 1024 * 1024
 
     var body: some View {
         NavigationView {
@@ -35,7 +35,7 @@ struct TextEditorScreen: View {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.largeTitle)
                             .foregroundColor(.orange)
-                        Text("文件超过 8 MB，不适合文本编辑")
+                        Text("文件超过 32 MB，不适合文本编辑（可尝试 Hex 或命令行处理）")
                             .foregroundColor(.secondary)
                     }
                 } else if loaded {

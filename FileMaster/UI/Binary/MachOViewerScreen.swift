@@ -56,6 +56,29 @@ struct MachOViewerScreen: View {
                             }
                         }
 
+                        if !info.signatureSlots.isEmpty {
+                            Section(header: Text("代码签名槽")) {
+                                ForEach(Array(info.signatureSlots.enumerated()), id: \.offset) { _, slot in
+                                    row(slot.name, "\(slot.size) B")
+                                }
+                            }
+                        }
+
+                        if !info.objcClassNames.isEmpty || !info.objcMethodNames.isEmpty {
+                            Section(header: Text("ObjC 元数据")) {
+                                DisclosureGroup("类名（\(info.objcClassNames.count)）") {
+                                    ForEach(Array(info.objcClassNames.prefix(300).enumerated()), id: \.offset) { _, name in
+                                        Text(name).font(.system(size: 11, design: .monospaced)).lineLimit(1)
+                                    }
+                                }
+                                DisclosureGroup("方法名 / selector（\(info.objcMethodNames.count)）") {
+                                    ForEach(Array(info.objcMethodNames.prefix(300).enumerated()), id: \.offset) { _, name in
+                                        Text(name).font(.system(size: 11, design: .monospaced)).lineLimit(1)
+                                    }
+                                }
+                            }
+                        }
+
                         if let ent = info.entitlementsXML,
                            let xml = String(data: ent, encoding: .utf8) {
                             Section(header: Text("Entitlements（XML）")) {

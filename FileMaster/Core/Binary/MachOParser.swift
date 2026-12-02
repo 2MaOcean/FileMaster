@@ -39,6 +39,9 @@ struct MachOInfo {
     let minOSVersion: String?
     let hasCodeSignature: Bool
     let entitlementsXML: Data?
+    let objcClassNames: [String]
+    let objcMethodNames: [String]
+    let signatureSlots: [(name: String, offset: Int, size: Int)]
 
     var filetypeText: String {
         switch filetype {
@@ -136,7 +139,10 @@ enum MachOParser {
                 segments: info.segments, dylibs: info.dylibs,
                 uuid: info.uuid, minOSVersion: info.minOSVersion,
                 hasCodeSignature: info.hasCodeSignature,
-                entitlementsXML: info.entitlementsXML)
+                entitlementsXML: info.entitlementsXML,
+                objcClassNames: info.objcClassNames,
+                objcMethodNames: info.objcMethodNames,
+                signatureSlots: info.signatureSlots)
         }
         guard first == 0xfeedfacf || first == 0xfeedface else { throw MachOError.badMagic }
         return try parseThin(data)
@@ -161,6 +167,9 @@ enum MachOParser {
         var minOS: String?
         var hasSig = false
         var entitlements: Data?
+        var objcClassNameData: (offset: Int, size: Int)?
+        var objcMethodData: (offset: Int, size: Int)?
+        var sigSlots: [(name: String, offset: Int, size: Int)] = []
 
         var off = headerSize
         for _ in 0..<ncmds {
@@ -183,11 +192,21 @@ enum MachOParser {
                     let nsects = Int(le32(data, off + 64))
                     var so = off + 72
                     for _ in 0..<nsects where so + 80 <= off + cmdsize {
+                        let sname = cstr(data, so, max: 16)
+                        let ssize = le64(data, so + 40)
+                        let sfileOff = Int(le32(data, so + 48))
                         secs.append(MachOInfo.Section(
-                            name: cstr(data, so, max: 16),
+                            name: sname,
                             segment: segname,
                             addr: le64(data, so + 32),
-                            size: le64(data, so + 40)))
+                            size: ssize))
+                        if segname == "__TEXT" {
+                            if sname == "__objc_classname" {
+                                objcClassNameData = (sfileOff, Int(ssize))
+                            } else if sname == "__objc_methname" {
+                                objcMethodData = (sfileOff, Int(ssize))
+                            }
+                        }
                         so += 80
                     }
                     segments.append(MachOInfo.Segment(
@@ -221,6 +240,7 @@ enum MachOParser {
                 hasSig = true
                 let dataoff = Int(le32(data, off + 8))
                 entitlements = extractEntitlements(data, blobOffset: dataoff)
+                sigSlots = signatureSlotList(data, blobOffset: dataoff)
             case 0x1b: // LC_UUID
                 if off + 24 <= data.count {
                     var hex: [String] = []
@@ -247,7 +267,55 @@ enum MachOParser {
             segments: segments, dylibs: dylibs,
             uuid: uuid, minOSVersion: minOS,
             hasCodeSignature: hasSig,
-            entitlementsXML: entitlements)
+            entitlementsXML: entitlements,
+            objcClassNames: objcClassNameData.flatMap { cstringList(data, at: $0.offset, size: $0.size, limit: 800) } ?? [],
+            objcMethodNames: objcMethodData.flatMap { cstringList(data, at: $0.offset, size: $0.size, limit: 800) } ?? [],
+            signatureSlots: sigSlots)
+    }
+
+    /// 从 section 数据区切出 NUL 分隔字符串列表
+    nonisolated static func cstringList(_ data: Data, at offset: Int, size: Int, limit: Int) -> [String] {
+        guard offset > 0, offset + min(size, data.count) <= data.count, size > 0 else { return [] }
+        var out: [String] = []
+        var start = offset
+        let end = min(offset + size, data.count)
+        var i = offset
+        while i < end, out.count < limit {
+            if data[data.startIndex + i] == 0 {
+                if i > start {
+                    let s = cstr(data, start, max: i - start)
+                    if !s.isEmpty { out.append(s) }
+                }
+                start = i + 1
+            }
+            i += 1
+        }
+        return out
+    }
+
+    /// SuperBlob 槽位列表
+    static func signatureSlotList(_ data: Data, blobOffset: Int) -> [(name: String, offset: Int, size: Int)] {
+        guard be32(data, blobOffset) == 0xfade0cc0 else { return [] }
+        let count = Int(be32(data, blobOffset + 8))
+        guard count > 0, count <= 32 else { return [] }
+        var out: [(String, Int, Int)] = []
+        for i in 0..<count {
+            let type = be32(data, blobOffset + 12 + i * 8)
+            let slotOff = Int(be32(data, blobOffset + 12 + i * 8 + 4))
+            let size = Int(be32(data, blobOffset + slotOff + 4))
+            let name: String
+            switch type {
+            case 0: name = "CodeDirectory"
+            case 2: name = "Requirements"
+            case 4: name = "Info.plist"
+            case 5: name = "Entitlements (XML)"
+            case 7: name = "Entitlements (DER)"
+            case 0x10000: name = "CMS 签名（证书链）"
+            default: name = "槽 \(type)"
+            }
+            out.append((name, slotOff, size))
+        }
+        return out
     }
 
     // MARK: 代码签名 → entitlements
