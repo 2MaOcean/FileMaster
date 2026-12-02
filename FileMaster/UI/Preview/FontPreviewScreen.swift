@@ -66,8 +66,9 @@ struct FontPreviewScreen: View {
             if let data = try? Data(contentsOf: url),
                let provider = CGDataProvider(data: data as CFData),
                let cg = CGFont(provider) {
+                // iOS 的 UIFont 与 CTFont 不桥接，走 descriptor 转换
                 let ct = CTFontCreateWithGraphicsFont(cg, 22, nil, nil)
-                f = UIFont(ctFont: ct)
+                f = UIFont(descriptor: UIFontDescriptor(fontDescriptor: CTFontCopyFontDescriptor(ct)), size: 22)
             }
             await MainActor.run { self.font = f }
         }
