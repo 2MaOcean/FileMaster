@@ -274,7 +274,7 @@ enum MachOParser {
     }
 
     /// 从 section 数据区切出 NUL 分隔字符串列表
-    nonisolated static func cstringList(_ data: Data, at offset: Int, size: Int, limit: Int) -> [String] {
+    static func cstringList(_ data: Data, at offset: Int, size: Int, limit: Int) -> [String] {
         guard offset > 0, offset + min(size, data.count) <= data.count, size > 0 else { return [] }
         var out: [String] = []
         var start = offset
