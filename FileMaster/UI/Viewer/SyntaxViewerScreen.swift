@@ -203,7 +203,7 @@ struct SyntaxViewerScreen: View {
             Text("\(idx + 1)")
                 .foregroundColor(.secondary.opacity(0.5))
                 .frame(width: 42, alignment: .trailing)
-            line
+            Text(line)
         }
         .font(.system(size: 12, design: .monospaced))
         .padding(.vertical, 1)
