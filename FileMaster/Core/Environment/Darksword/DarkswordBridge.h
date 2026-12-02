@@ -20,17 +20,20 @@ typedef void (^DarkswordProgressBlock)(double progress);
 + (void)setLogBlock:(nullable DarkswordLogBlock)block;
 + (void)setProgressBlock:(nullable DarkswordProgressBlock)block;
 
-/// 完整提权链：offsets → kernelcache → exploit → 越沙盒 → 提权为 root。
-/// 必须在后台线程调用；调用前应确认设备兼容（版本 / A19+MIE / 无调试器）。
+/// 第一段（混合模式）：offsets → kernelcache → exploit → 越沙盒。
+/// 成功后本进程无沙盒限制（保持 mobile 身份），用户域全盘读写。
 /// 返回码：
-///   10  已经是 root，无需重复提权
-///    0  完全成功（uid 0 + 沙盒解除）
-///    2  内核读写 + 越沙盒成功，但提权为 root 未完成
-///    3  内核读写成功，提权链未走通
+///   10  已处于无沙盒/root 环境，无需重复
+///    0  混合模式就绪（内核读写 + 沙盒解除）
 ///   -1  内核缓存下载 / 解析失败（需要网络）
 ///   -2  exploit 本体失败
 ///   -3  未能定位自身 proc
-+ (NSInteger)attempt;
+///   -4  沙盒解除失败（内核读写仍可用）
++ (NSInteger)attemptHybrid;
+
+/// 第二段（可选）：换用 launchd ucred 提权为 root（需先 attemptHybrid 成功）。
+/// 返回码：0 成功；-1 失败。
++ (NSInteger)elevateToRoot;
 
 /// 设备兼容性（iOS 16.0-26.0.x，非 A19/M5，无调试器）由 Swift 层判断后才会调用 attempt。
 

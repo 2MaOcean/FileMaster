@@ -122,7 +122,7 @@ struct AppDetailScreen: View {
     @State private var dumpLog = ""
 
     private var dumpAvailable: Bool {
-        appState.privilege == .root && DarkswordDump.isReady
+        appState.privilege != .sandbox && DarkswordDump.isReady
     }
 
     var body: some View {
@@ -161,7 +161,7 @@ struct AppDetailScreen: View {
                     } label: {
                         Label("在文件管理器中打开", systemImage: "folder")
                     }
-                    if appState.privilege == .root {
+                    if appState.privilege != .sandbox {
                         Button {
                             showDataBrowser = true
                         } label: {
@@ -212,12 +212,12 @@ struct AppDetailScreen: View {
     }
 
     private func extract() {
-        let root = appState.privilege == .root
-        let dir = URL(fileURLWithPath: root ? "/var/mobile/Documents" : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? NSTemporaryDirectory())
+        let elevated = appState.privilege != .sandbox
+        let dir = URL(fileURLWithPath: elevated ? "/var/mobile/Documents" : FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.path ?? NSTemporaryDirectory())
             .appendingPathComponent("ExtractedIPA")
 
-        // root + 内核原语可用 + FairPlay 加密 → 砸壳提取；否则普通打包
-        if root, dumpAvailable, encryptedMark == "FairPlay 加密" {
+        // 无沙盒 + 内核原语可用 + FairPlay 加密 → 砸壳提取；否则普通打包
+        if elevated, dumpAvailable, encryptedMark == "FairPlay 加密" {
             dumping = true
             dumpProgress = 0
             dumpLog = ""

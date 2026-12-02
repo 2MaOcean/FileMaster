@@ -53,7 +53,7 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
             }
 
-            if appState.privilege == .sandbox {
+            if appState.privilege == .sandbox || appState.darkswordPhase == .hybrid {
                 darkswordSection
             } else {
                 unlockedSection
@@ -99,7 +99,7 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Darksword 提权（沙盒模式）
+    // MARK: - Darksword 提权（两段式：混合模式 → 可选 Root）
 
     private var darkswordSection: some View {
         Section(header: Text("Darksword 提权（实验性）")) {
@@ -121,24 +121,36 @@ struct SettingsView: View {
                         .foregroundColor(.secondary)
                 }
                 .padding(.vertical, 2)
-            } else {
+            } else if appState.privilege == .sandbox {
                 Button {
                     appState.showDarkswordConfirm = true
                 } label: {
                     Label(
-                        appState.darkswordPhase == .failed ? "重新尝试提权" : "尝试 Darksword 提权",
+                        appState.darkswordPhase == .failed ? "重新尝试（混合模式）" : "进入混合模式（解除沙盒）",
                         systemImage: "bolt.shield"
                     )
                 }
                 .disabled(!supported)
 
-                Text("来源：opa334/darksword-kexploit 与 rooootdev/lara（kexploit 层为 AGPL-3.0）。仅用于你本人拥有并同意操作的设备。成功后本 App 获得全盘读写能力，直到下次重启。")
+                Text("第一段：运行公开内核利用（来源 opa334/darksword-kexploit、rooootdev/lara，AGPL-3.0）并解除本进程沙盒。成功后即为混合模式：无沙盒 + 保持应用身份，用户域（应用包 / 数据容器 / /var/mobile）可读可写。仅用于你本人拥有并同意操作的设备。")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            } else if appState.darkswordPhase == .hybrid {
+                Label("混合模式已就绪：无沙盒读写用户域。", systemImage: "checkmark.seal")
+                    .font(.footnote)
+                    .foregroundColor(.green)
+                Button {
+                    appState.elevateToRoot()
+                } label: {
+                    Label("升级到 Root（可选）", systemImage: "arrow.up.circle")
+                }
+                Text("第二段：换用 launchd 凭据获得 uid 0，覆盖 root 专属路径（系统数据库等）。失败会退回混合模式。")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
 
             if appState.darkswordPhase == .partial {
-                Label("部分成功：内核读写已建立，root 未完成，详见日志。", systemImage: "exclamationmark.triangle")
+                Label("内核读写已建立，但沙盒解除未通过验证，详见日志。", systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundColor(.orange)
             }
@@ -158,12 +170,17 @@ struct SettingsView: View {
     // MARK: - 提权后已解锁的现有功能
 
     private var unlockedSection: some View {
-        Section(header: Text("已解锁（root / 系统级）")) {
-            Label("全盘文件浏览与编辑", systemImage: "externaldrive.badge.timemachine")
-            Label("应用管理：用户与系统 App、数据容器", systemImage: "square.grid.2x2")
-            Label("命令执行器（root shell）", systemImage: "terminal")
+        Section(header: Text("已解锁（无沙盒）")) {
+            Label("全盘文件浏览与编辑（含写入）", systemImage: "externaldrive.badge.timemachine")
+            Label("应用管理：应用包与数据容器可读可写", systemImage: "square.grid.2x2")
+            Label("命令执行器（提权 shell）", systemImage: "terminal")
             Label("LAN 共享 / 压缩 / Hex 等工具全盘可用", systemImage: "wrench.and.screwdriver")
                 .font(.callout)
+            if appState.privilege == .elevated {
+                Text("当前为混合模式：root 专属路径（如 /var/db、系统卷）受限，可在 Darksword 区块升级。")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
         }
     }
 }

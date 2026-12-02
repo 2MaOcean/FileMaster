@@ -107,6 +107,11 @@ DarkSword 内核漏洞（leak 源 htimesnine/DarkSword-RCE，公开实现
   排除 A19/M5（iPhone18,*，MIE）；不支持调试器附着的进程。
 - **偏移来源**：各版本 inpcb/socket 偏移按区间硬编码；proc/task/ucred/
   沙盒等偏移用 XPF 从当前设备内核缓存解析（首次联网下载，之后缓存）。
+- **两段式提权（0.6.0 起）**：
+  - 第一段「混合模式」：exploit + 解除本进程沙盒（sbx_escape），保持
+    应用（mobile）身份 —— 应用包、数据容器、/var/mobile 等用户域可读**可写**；
+  - 第二段「Root（可选）」：换用 launchd ucred（sbx_elevate）获得 uid 0，
+    覆盖 root 专属路径；失败自动退回混合模式。
 - **范围**：仅作用于本进程；失败自动降级回沙盒模式；不含持久化、
   不改系统分区、不影响其他进程。极端情况可能内核崩溃重启（利用固有风险）。
 - **代码位置**：`FileMaster/Core/Environment/Darksword/larakit/`

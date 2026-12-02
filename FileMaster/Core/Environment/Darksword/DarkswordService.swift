@@ -52,14 +52,15 @@ enum DarkswordCompat {
 /// 提权结果
 enum DarkswordOutcome {
     case alreadyRoot
-    case success          // uid 0 + 沙盒解除
-    case partial          // 内核读写（+越沙盒）成功，root 未完成
-    case failed(String)   // 失败阶段说明
+    case hybrid          // 混合模式：无沙盒 + mobile 身份（用户域全盘读写）
+    case root            // 混合模式 + uid 0
+    case partial         // 内核读写成功，但沙盒未解除
+    case failed(String)  // 失败阶段说明
 }
 
 enum DarkswordService {
-    /// 后台线程执行完整提权链；日志/进度通过回调回传（可能来自任意线程）。
-    static func attempt(
+    /// 第一段：exploit + 越沙盒 → 混合模式。后台线程执行；日志/进度回调可能来自任意线程。
+    static func attemptHybrid(
         onLog: @escaping (String) -> Void,
         onProgress: @escaping (Double) -> Void,
         completion: @escaping (DarkswordOutcome) -> Void
@@ -68,21 +69,35 @@ enum DarkswordService {
             DarkswordBridge.setLogBlock { msg in onLog(msg) }
             DarkswordBridge.setProgressBlock { p in onProgress(p) }
 
-            let code = DarkswordBridge.attempt()
+            let code = DarkswordBridge.attemptHybrid()
 
             DarkswordBridge.setLogBlock(nil)
             DarkswordBridge.setProgressBlock(nil)
 
             let outcome: DarkswordOutcome
             switch code {
-            case 10: outcome = .alreadyRoot
-            case 0:  outcome = .success
-            case 2, 3: outcome = .partial
-            case -1: outcome = .failed("内核缓存下载/解析失败（需要网络，首次运行约几十 MB）")
-            case -2: outcome = .failed("exploit 失败（该版本/设备上竞态未命中）")
-            case -3: outcome = .failed("未能定位自身 proc")
-            default: outcome = .failed("未知结果：\(code)")
+            case 10:  outcome = .alreadyRoot
+            case 0:   outcome = .hybrid
+            case -1:  outcome = .failed("内核缓存下载/解析失败（需要网络，首次运行约几十 MB）")
+            case -2:  outcome = .failed("exploit 失败（该版本/设备上竞态未命中）")
+            case -3:  outcome = .failed("未能定位自身 proc")
+            case -4:  outcome = .partial
+            default:  outcome = .failed("未知结果：\(code)")
             }
+            DispatchQueue.main.async { completion(outcome) }
+        }
+    }
+
+    /// 第二段：升级为 root（换 launchd ucred）。
+    static func elevateToRoot(
+        onLog: @escaping (String) -> Void,
+        completion: @escaping (DarkswordOutcome) -> Void
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            DarkswordBridge.setLogBlock { msg in onLog(msg) }
+            let code = DarkswordBridge.elevateToRoot()
+            DarkswordBridge.setLogBlock(nil)
+            let outcome: DarkswordOutcome = (code == 0) ? .root : .failed("提权为 root 失败，详见日志")
             DispatchQueue.main.async { completion(outcome) }
         }
     }

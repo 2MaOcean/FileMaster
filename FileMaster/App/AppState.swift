@@ -5,9 +5,9 @@ extension Notification.Name {
     static let fmPrivilegeDidChange = Notification.Name("fm.privilegeDidChange")
 }
 
-/// Darksword 提权流程状态。
+/// Darksword 提权流程状态。hybrid = 无沙盒混合模式（用户域读写），succeeded = root。
 enum DarkswordPhase: String {
-    case idle, running, succeeded, partial, failed
+    case idle, running, hybrid, succeeded, partial, failed
 }
 
 /// 全局应用状态：权限环境、设置项、书签与最近打开。
@@ -32,14 +32,14 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// 尝试 Darksword 提权（仅限沙盒模式，风险已在 UI 确认）。
+    /// 第一段：exploit + 越沙盒 → 混合模式（用户域全盘读写）。
     func runDarksword() {
         guard privilege == .sandbox, darkswordPhase != .running else { return }
         darkswordPhase = .running
         darkswordLog = ""
         darkswordProgress = 0
 
-        DarkswordService.attempt(
+        DarkswordService.attemptHybrid(
             onLog: { [weak self] msg in
                 DispatchQueue.main.async {
                     self?.darkswordLog += msg + "\n"
@@ -55,15 +55,45 @@ final class AppState: ObservableObject {
         ) { [weak self] outcome in
             guard let self else { return }
             switch outcome {
-            case .alreadyRoot, .success:
+            case .alreadyRoot:
                 self.darkswordPhase = .succeeded
+                self.redetectPrivilege()
+            case .hybrid:
+                self.darkswordPhase = .hybrid
                 self.redetectPrivilege()
             case .partial:
                 self.darkswordPhase = .partial
+            case .root:
+                self.darkswordPhase = .succeeded
                 self.redetectPrivilege()
             case .failed(let reason):
                 self.darkswordPhase = .failed
                 self.darkswordLog += "\n[结果] \(reason)\n"
+            }
+        }
+    }
+
+    /// 第二段（可选）：混合模式升级为 root（换 launchd ucred）。
+    func elevateToRoot() {
+        guard privilege != .sandbox, darkswordPhase != .running else { return }
+        darkswordPhase = .running
+        DarkswordService.elevateToRoot(
+            onLog: { [weak self] msg in
+                DispatchQueue.main.async {
+                    self?.darkswordLog += msg + "\n"
+                }
+            }
+        ) { [weak self] outcome in
+            guard let self else { return }
+            switch outcome {
+            case .root:
+                self.darkswordPhase = .succeeded
+                self.redetectPrivilege()
+            case .failed(let reason):
+                self.darkswordPhase = .hybrid // 回到混合模式状态
+                self.darkswordLog += "\n[结果] \(reason)\n"
+            default:
+                self.darkswordPhase = .hybrid
             }
         }
     }

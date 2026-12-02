@@ -27,8 +27,8 @@ enum PrivilegeLevel: String {
 
     var label: String {
         switch self {
-        case .root: return "Root（越狱）"
-        case .elevated: return "系统级（TrollStore）"
+        case .root: return "Root（越狱 / Darksword 完全提权）"
+        case .elevated: return "系统级（无沙盒混合模式）"
         case .sandbox: return "沙盒（受限模式）"
         }
     }
@@ -36,9 +36,9 @@ enum PrivilegeLevel: String {
     var detail: String {
         switch self {
         case .root:
-            return "以 root 运行，可读写整个文件系统。"
+            return "以 root 运行，可读写整个文件系统（密封系统卷除外）。"
         case .elevated:
-            return "无沙盒限制，可读写系统与用户目录，部分 root 专属操作不可用。"
+            return "无沙盒限制（TrollStore 安装或 Darksword 混合模式）：用户域（/var/mobile、应用包、数据容器）可读可写；root 专属路径受限，可在设置中升级。"
         case .sandbox:
             return "受系统沙盒限制：可管理本 App 容器与「文件」App 中授权的目录。"
         }

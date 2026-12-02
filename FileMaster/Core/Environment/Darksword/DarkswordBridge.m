@@ -51,9 +51,15 @@ static void bridge_progress_trampoline(double progress) {
     ds_set_progress_callback(block ? bridge_progress_trampoline : NULL);
 }
 
-+ (NSInteger)attempt {
++ (NSInteger)attemptHybrid {
     if (getuid() == 0) {
-        return 10;
+        return 10; // 已经是 root，无需混合模式
+    }
+    if (ds_is_ready()) {
+        // 本次会话已跑过 exploit：只需（重新）解除沙盒
+        uint64_t selfProc = ds_get_our_proc();
+        if (selfProc == 0) return -3;
+        return sbx_escape(selfProc) == 0 ? 0 : -4;
     }
 
     // 1) 基础偏移（inpcb / socket / protosw，按版本硬编码；
@@ -78,17 +84,14 @@ static void bridge_progress_trampoline(double progress) {
         return -3;
     }
 
-    // 4) 解除本进程沙盒（带验证），5) 换用 launchd 的 ucred 提权为 root（自验 getuid）
-    int s = sbx_escape(selfProc);
-    int e = sbx_elevate();
+    // 4) 解除本进程沙盒（带验证）→ 混合模式（无沙盒 + mobile 身份）
+    return sbx_escape(selfProc) == 0 ? 0 : -4;
+}
 
-    if (e == 0 && getuid() == 0) {
-        return 0;
-    }
-    if (s == 0) {
-        return 2;
-    }
-    return 3;
++ (NSInteger)elevateToRoot {
+    if (getuid() == 0) return 0;
+    if (!ds_is_ready()) return -1;
+    return sbx_elevate() == 0 ? 0 : -1;
 }
 
 @end
@@ -115,7 +118,10 @@ static void bridge_dump_progress_trampoline(double progress) {
 @implementation DarkswordBridge (Dump)
 
 + (BOOL)isDumpReady {
-    return ds_is_ready() && getuid() == 0;
+    // 混合模式（无沙盒 mobile）或 root 均可：需要内核原语 + 能写输出目录
+    if (!ds_is_ready()) return NO;
+    if (getuid() == 0) return YES;
+    return access("/var/mobile/Documents", W_OK) == 0;
 }
 
 + (BOOL)isEncryptedBinary:(NSString *)binaryPath {
