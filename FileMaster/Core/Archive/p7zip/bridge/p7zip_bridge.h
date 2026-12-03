@@ -22,3 +22,15 @@ int fm_arc_count(const char *archivePath, char *errMsg, int errLen);
 #endif
 
 #endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// 7z 压缩：paths 为文件/目录（目录递归），count 个；输出 outPath
+int fm_arc_compress(const char *const *paths, int count, const char *outPath,
+                    char *errMsg, int errLen);
+
+#ifdef __cplusplus
+}
+#endif

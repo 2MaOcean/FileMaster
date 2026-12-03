@@ -1,6 +1,7 @@
 // 7zHandlerOut.cpp
 
 #include "StdAfx.h"
+#include <cstdio>
 
 #include "../../../Common/ComTry.h"
 #include "../../../Common/StringToInt.h"
@@ -21,7 +22,8 @@ namespace NArchive {
 namespace N7z {
 
 #define k_LZMA_Name "LZMA"
-#define kDefaultMethodName "LZMA2"
+/* fork 的 Lzma2Encoder 依赖缺失库（fast-lzma2），压缩默认改用同库可用的 LZMA */
+#define kDefaultMethodName "LZMA"
 #define k_Copy_Name "Copy"
 
 #define k_MatchFinder_ForHeaders "BT2"
@@ -48,7 +50,7 @@ HRESULT CHandler::PropsMethod_To_FullMethod(CMethodFull &dest, const COneMethodI
       m.MethodName, true,
       dest.Id, dest.NumStreams);
   if (dest.CodecIndex < 0)
-    return E_INVALIDARG;
+    { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
   (CProps &)dest = (CProps &)m;
   return S_OK;
 }
@@ -268,7 +270,7 @@ static HRESULT GetTime(IArchiveUpdateCallback *updateCallback, unsigned index, P
     ftDefined = true;
   }
   else if (prop.vt != VT_EMPTY)
-    return E_INVALIDARG;
+    { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
   else
   {
     ft = 0;
@@ -348,7 +350,6 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
     IArchiveUpdateCallback *updateCallback)
 {
   COM_TRY_BEGIN
-
   const CDbEx *db = 0;
   #ifdef _7Z_VOL
   if (_volumes.Size() > 1)
@@ -420,7 +421,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
     if (ui.IndexInArchive != -1)
     {
       if (!db || (unsigned)ui.IndexInArchive >= db->Files.Size())
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       const CFileItem &fi = db->Files[(unsigned)ui.IndexInArchive];
       if (!ui.NewProps)
       {
@@ -449,7 +450,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         if (prop.vt == VT_EMPTY)
           ui.AttribDefined = false;
         else if (prop.vt != VT_UI4)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         else
         {
           ui.Attrib = prop.ulVal;
@@ -483,7 +484,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         {
         }
         else if (prop.vt != VT_BSTR)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         else
         {
           name = prop.bstrVal;
@@ -496,7 +497,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         if (prop.vt == VT_EMPTY)
           folderStatusIsDefined = false;
         else if (prop.vt != VT_BOOL)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         else
         {
           ui.IsDir = (prop.boolVal != VARIANT_FALSE);
@@ -510,7 +511,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         if (prop.vt == VT_EMPTY)
           ui.IsAnti = false;
         else if (prop.vt != VT_BOOL)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         else
           ui.IsAnti = (prop.boolVal != VARIANT_FALSE);
       }
@@ -522,7 +523,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         if (prop.vt == VT_EMPTY)
           isAltStream = false;
         else if (prop.vt != VT_BOOL)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         else
           isAltStream = (prop.boolVal != VARIANT_FALSE);
       }
@@ -581,7 +582,7 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
           if (colonPos < 0)
           {
             // isAltStream = false;
-            return E_INVALIDARG;
+            { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
           }
           UString mainName = s.Left(colonPos);
           int newFolderIndex = AddFolder(treeFolders, folderIndex, mainName);
@@ -625,10 +626,10 @@ STDMETHODIMP CHandler::UpdateItems(ISequentialOutStream *outStream, UInt32 numIt
         NCOM::CPropVariant prop;
         RINOK(updateCallback->GetProperty(i, kpidSize, &prop));
         if (prop.vt != VT_UI8)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         ui.Size = (UInt64)prop.uhVal.QuadPart;
         if (ui.Size != 0 && ui.IsAnti)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       }
     }
     
@@ -800,7 +801,7 @@ static HRESULT ParseBond(UString &srcString, UInt32 &coder, UInt32 &stream)
   {
     unsigned index = ParseStringToUInt32(srcString, coder);
     if (index == 0)
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
     srcString.DeleteFrontal(index);
   }
   if (srcString[0] == 's')
@@ -808,7 +809,7 @@ static HRESULT ParseBond(UString &srcString, UInt32 &coder, UInt32 &stream)
     srcString.Delete(0);
     unsigned index = ParseStringToUInt32(srcString, stream);
     if (index == 0)
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
     srcString.DeleteFrontal(index);
   }
   return S_OK;
@@ -853,13 +854,13 @@ HRESULT COutHandler::SetSolidFromString(const UString &s)
     if (start == end)
     {
       if (s2[i++] != 'e')
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       _solidExtension = true;
       continue;
     }
     i += (unsigned)(end - start);
     if (i == s2.Len())
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
     wchar_t c = s2[i++];
     if (c == 'f')
     {
@@ -877,7 +878,7 @@ HRESULT COutHandler::SetSolidFromString(const UString &s)
         case 'm': numBits = 20; break;
         case 'g': numBits = 30; break;
         case 't': numBits = 40; break;
-        default: return E_INVALIDARG;
+        default: { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       }
       _numSolidBytes = (v << numBits);
       _numSolidBytesDefined = true;
@@ -901,7 +902,7 @@ HRESULT COutHandler::SetSolidFromPROPVARIANT(const PROPVARIANT &value)
       if (StringToBool(value.bstrVal, isSolid))
         break;
       return SetSolidFromString(value.bstrVal);
-    default: return E_INVALIDARG;
+    default: { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
   }
   if (isSolid)
     InitSolid();
@@ -922,7 +923,7 @@ HRESULT COutHandler::SetProperty(const wchar_t *nameSpec, const PROPVARIANT &val
   UString name = nameSpec;
   name.MakeLower_Ascii();
   if (name.IsEmpty())
-    return E_INVALIDARG;
+    { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
   
   if (name[0] == L's')
   {
@@ -930,7 +931,7 @@ HRESULT COutHandler::SetProperty(const wchar_t *nameSpec, const PROPVARIANT &val
     if (name.IsEmpty())
       return SetSolidFromPROPVARIANT(value);
     if (value.vt != VT_EMPTY)
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
     return SetSolidFromString(name);
   }
 
@@ -966,7 +967,7 @@ HRESULT COutHandler::SetProperty(const wchar_t *nameSpec, const PROPVARIANT &val
             && TimeOptions.Prec != k_PropVar_TimePrec_0
             && TimeOptions.Prec != k_PropVar_TimePrec_HighPrec
             && TimeOptions.Prec != k_PropVar_TimePrec_100ns)
-          return E_INVALIDARG;
+          { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
         return S_OK;
       }
     }
@@ -993,27 +994,27 @@ STDMETHODIMP CHandler::SetProperties(const wchar_t * const *names, const PROPVAR
     UString name = names[i];
     name.MakeLower_Ascii();
     if (name.IsEmpty())
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
 
     const PROPVARIANT &value = values[i];
 
     if (name[0] == 'b')
     {
       if (value.vt != VT_EMPTY)
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       name.Delete(0);
       
       CBond2 bond;
       RINOK(ParseBond(name, bond.OutCoder, bond.OutStream));
       if (name[0] != ':')
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       name.Delete(0);
       UInt32 inStream = 0;
       RINOK(ParseBond(name, bond.InCoder, inStream));
       if (inStream != 0)
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       if (!name.IsEmpty())
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
       _bonds.Add(bond);
       continue;
     }
@@ -1030,7 +1031,7 @@ STDMETHODIMP CHandler::SetProperties(const wchar_t * const *names, const PROPVAR
       const CBond2 &bond = _bonds[k];
       if (bond.InCoder < (UInt32)numEmptyMethods ||
           bond.OutCoder < (UInt32)numEmptyMethods)
-        return E_INVALIDARG;
+        { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
     }
     for (k = 0; k < _bonds.Size(); k++)
     {
@@ -1046,7 +1047,7 @@ STDMETHODIMP CHandler::SetProperties(const wchar_t * const *names, const PROPVAR
     const CBond2 &bond = _bonds[k];
     if (bond.InCoder >= (UInt32)_methods.Size() ||
         bond.OutCoder >= (UInt32)_methods.Size())
-      return E_INVALIDARG;
+      { fprintf(stderr, "[7z] E_INVALIDARG @%d\n", __LINE__); return E_INVALIDARG; }
   }
 
   return S_OK;

@@ -1,6 +1,7 @@
 // LzmaEncoder.cpp
 
 #include "StdAfx.h"
+#include <cstdio>
 
 #include "../../../C/Alloc.h"
 
@@ -176,7 +177,8 @@ STDMETHODIMP CEncoder::SetCoderProperties(const PROPID *propIDs,
         RINOK(SetLzmaProp(propID, prop, props));
     }
   }
-  return SResToHRESULT(LzmaEnc_SetProps(_encoder, &props));
+  int sres = LzmaEnc_SetProps(_encoder, &props);
+  return SResToHRESULT(sres);
 }
 
 
@@ -340,7 +342,6 @@ STDMETHODIMP CEncoder::Code(ISequentialInStream *inStream, ISequentialOutStream 
   printf("\n");
 
   #endif
-
   return SResToHRESULT(res);
 }
 
