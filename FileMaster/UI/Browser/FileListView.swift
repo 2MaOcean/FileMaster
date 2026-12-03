@@ -452,6 +452,10 @@ struct FileListView: View {
             zipBrowseTarget = item
             return
         }
+        if ["7z", "rar"].contains(ext) {
+            extractArchive(item)   // 7z/RAR：p7zip 解码，双击即解压到当前目录
+            return
+        }
         if SyntaxHighlighter.lang(for: ext) != .none {
             syntaxTarget = item
             return

@@ -9,6 +9,7 @@
 
 #include "FilterCoder.h"
 #include "RegisterCodec.h"
+#include <cstdio>
 
 static const unsigned kNumCodecsMax = 64;
 extern
@@ -208,6 +209,7 @@ static int FindMethod_Index(
   for (i = 0; i < g_NumCodecs; i++)
   {
     const CCodecInfo &codec = *g_Codecs[i];
+    fprintf(stderr, "[cc] codec[%u] name=%s id=%llx decode=%d\n", i, codec.Name, (unsigned long long)codec.Id, codec.CreateDecoder ? 1 : 0);
     if (codec.Id == methodId && (encode ? codec.CreateEncoder : codec.CreateDecoder))
       return (int)i;
   }

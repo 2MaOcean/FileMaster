@@ -1,3 +1,4 @@
+#define EXTRACT_ONLY
 // Lzma2Register.cpp
 
 #include "StdAfx.h"

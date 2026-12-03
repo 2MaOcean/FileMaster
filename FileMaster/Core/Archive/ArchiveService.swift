@@ -402,7 +402,7 @@ enum ArchiveService {
     }
 
     static func isArchive(_ item: FileItem) -> Bool {
-        archiveKind(of: item.url) != nil
+        archiveKind(of: item.url) != nil || NativeArchiveService.canHandle(item)
     }
 
     enum ArchiveKind {
@@ -420,6 +420,12 @@ enum ArchiveService {
 
     /// 解压到 dir 下的「归档名/」子目录，返回实际目标
     static func extract(_ url: URL, into dir: URL) throws -> URL {
+        // 7z / RAR 走 p7zip C++ 桥接
+        let item = FileItem(url: url, isDirectory: false, size: 0,
+                            modificationDate: nil, permissions: 0, owner: "", group: "")
+        if NativeArchiveService.canHandle(item) {
+            return try NativeArchiveService.extract(item, into: dir)
+        }
         guard let kind = archiveKind(of: url) else {
             throw FileOpError.invalidName("不支持的归档格式")
         }
