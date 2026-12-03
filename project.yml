@@ -38,6 +38,7 @@ targets:
           - "Core/Archive/p7zip/C/lzham_codec/**"
           - "Core/Archive/p7zip/C/lizard/**"
           - "Core/Archive/p7zip/C/xxhash/**"
+          - "Core/Archive/p7zip/C/fast-lzma2/**"
           - "Core/Archive/p7zip/CPP/7zip/UI/**"
           - "Core/Archive/p7zip/CPP/7zip/Bundles/**"
           - "Core/Archive/p7zip/CPP/7zip/Archive/DllExports.cpp"
