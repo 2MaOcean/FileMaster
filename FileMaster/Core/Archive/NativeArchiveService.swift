@@ -35,8 +35,8 @@ enum NativeArchiveService {
     /// 条目计数（快速校验）
     static func count(_ item: FileItem) -> Int {
         var errMsg = [CChar](repeating: 0, count: 1024)
-        return item.path.withCString { arcPath -> Int in
+        return Int(item.path.withCString { arcPath -> Int32 in
             fm_arc_count(arcPath, &errMsg, 1024)
-        }
+        })
     }
 }
