@@ -393,7 +393,7 @@ public:
                 if (stat(_files[index].second.c_str(), &st) == 0)
                 {
                     // time_t → FILETIME（100ns，1601 起）
-                    UInt64 ft64 = (UInt64)st.st_mtim.tv_sec * 10000000ULL + 116444736000000000ULL;
+                    UInt64 ft64 = (UInt64)st.st_mtime * 10000000ULL + 116444736000000000ULL;
                     FILETIME ft;
                     ft.dwLowDateTime = (UInt32)ft64;
                     ft.dwHighDateTime = (UInt32)(ft64 >> 32);
