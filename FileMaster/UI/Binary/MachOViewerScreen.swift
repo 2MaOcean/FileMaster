@@ -25,6 +25,8 @@ struct MachOViewerScreen: View {
                             if let uuid = info.uuid { row("UUID", uuid) }
                             if let os = info.minOSVersion { row("最低系统", os) }
                             row("代码签名", info.hasCodeSignature ? "有（LC_CODE_SIGNATURE）" : "无")
+                            row("加密", info.cryptidText)
+                                .foregroundColor(info.cryptid > 0 ? .orange : .primary)
                             row("动态库数", "\(info.dylibs.count)")
                         }
 

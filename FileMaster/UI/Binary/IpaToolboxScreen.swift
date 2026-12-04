@@ -94,6 +94,8 @@ struct IpaToolboxScreen: View {
                     row("架构", machInfo.isFat ? "Fat：\(machInfo.fatArches.map(\.cputype).joined(separator: " / "))" : machInfo.cputypeText)
                     row("最低系统（LC）", machInfo.minOSVersion ?? "—")
                     row("代码签名", machInfo.hasCodeSignature ? "有" : "无")
+                    row("加密", machInfo.cryptidText)
+                        .foregroundColor(machInfo.cryptid > 0 ? .orange : .primary)
                     if let ldid = IpaService.findLdid() {
                         row("重签工具", "检测到 ldid（\(ldid.path)）")
                     } else {
@@ -141,9 +143,64 @@ struct IpaToolboxScreen: View {
                 .disabled(repacking)
                 Text("修改解包目录里的文件后，点「重打包」生成新 ipa（未重签；侧载/TrollStore 安装时按需处理签名）")
                     .font(.caption).foregroundColor(.secondary)
+
+                // Darksword 砸壳：仅对 FairPlay 加密的包提供，需设备已安装同 bundleID 应用
+                if let machInfo, machInfo.cryptid > 0 {
+                    Divider()
+                    if dumpRunning {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ProgressView(value: dumpProgress)
+                            Text("砸壳中：会拉起目标 App 并从内存转储解密，请保持前台…")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    } else if appState.privilege != .sandbox && DarkswordDump.isReady {
+                        Button {
+                            dumpIPA()
+                        } label: {
+                            Label("砸壳重打包（Darksword）", systemImage: "lock.open")
+                        }
+                        Text("生成 <原名>_decrypted.ipa（不覆盖原文件）；需要设备已安装该应用")
+                            .font(.caption).foregroundColor(.secondary)
+                    } else {
+                        Label("砸壳需要先完成 Darksword 提权（本次会话）", systemImage: "lock")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    @State private var dumpRunning = false
+    @State private var dumpProgress = 0.0
+
+    private func dumpIPA() {
+        dumpRunning = true
+        dumpProgress = 0
+        let dir = item.url.deletingLastPathComponent()
+        Task.detached(priority: .userInitiated) {
+            do {
+                let out = try DarkswordDump.dumpIPADownload(
+                    ipaURL: item.url,
+                    into: dir,
+                    onLog: { _ in },
+                    onProgress: { p in
+                        DispatchQueue.main.async { dumpProgress = p }
+                    }
+                )
+                await MainActor.run {
+                    dumpRunning = false
+                    repackResult = "砸壳完成：\(out.lastPathComponent)（与原 ipa 同目录）"
+                    showRepackDone = true
+                }
+            } catch {
+                await MainActor.run {
+                    dumpRunning = false
+                    repackResult = "砸壳失败：\(error.localizedDescription)"
+                    showRepackDone = true
+                }
+            }
+        }
     }
 
     private func row(_ label: String, _ value: String) -> some View {

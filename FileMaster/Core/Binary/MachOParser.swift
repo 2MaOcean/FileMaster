@@ -42,6 +42,16 @@ struct MachOInfo {
     let objcClassNames: [String]
     let objcMethodNames: [String]
     let signatureSlots: [(name: String, offset: Int, size: Int)]
+    let cryptid: Int
+
+    /// LC_ENCRYPTION_INFO 的 cryptid：0=未加密，1=FairPlay
+    var cryptidText: String {
+        switch cryptid {
+        case 0: return "未加密"
+        case 1: return "FairPlay 加密"
+        default: return "cryptid=\(cryptid)"
+        }
+    }
 
     var filetypeText: String {
         switch filetype {
@@ -142,7 +152,8 @@ enum MachOParser {
                 entitlementsXML: info.entitlementsXML,
                 objcClassNames: info.objcClassNames,
                 objcMethodNames: info.objcMethodNames,
-                signatureSlots: info.signatureSlots)
+                signatureSlots: info.signatureSlots,
+                cryptid: info.cryptid)
         }
         guard first == 0xfeedfacf || first == 0xfeedface else { throw MachOError.badMagic }
         return try parseThin(data)
@@ -170,6 +181,7 @@ enum MachOParser {
         var objcClassNameData: (offset: Int, size: Int)?
         var objcMethodData: (offset: Int, size: Int)?
         var sigSlots: [(name: String, offset: Int, size: Int)] = []
+        var cryptid: Int = 0
 
         var off = headerSize
         for _ in 0..<ncmds {
@@ -250,6 +262,8 @@ enum MachOParser {
                     let raw = hex.joined()
                     uuid = "\(raw.prefix(8))-\(raw.dropFirst(8).prefix(4))-\(raw.dropFirst(12).prefix(4))-\(raw.dropFirst(16).prefix(4))-\(raw.dropFirst(20))"
                 }
+            case 0x21, 0x2C: // LC_ENCRYPTION_INFO / LC_ENCRYPTION_INFO_64
+                cryptid = Int(le32(data, off + 16))
             case 0x25: // LC_VERSION_MIN_IPHONEOS
                 if minOS == nil { minOS = versionString(le32(data, off + 8)) }
             case 0x32: // LC_BUILD_VERSION
@@ -270,7 +284,8 @@ enum MachOParser {
             entitlementsXML: entitlements,
             objcClassNames: objcClassNameData.flatMap { cstringList(data, at: $0.offset, size: $0.size, limit: 800) } ?? [],
             objcMethodNames: objcMethodData.flatMap { cstringList(data, at: $0.offset, size: $0.size, limit: 800) } ?? [],
-            signatureSlots: sigSlots)
+            signatureSlots: sigSlots,
+            cryptid: cryptid)
     }
 
     /// 从 section 数据区切出 NUL 分隔字符串列表
