@@ -83,7 +83,6 @@ targets:
           - "Core/Archive/p7zip/CPP/7zip/Archive/Zip/**"
           - "Core/Archive/p7zip/CPP/7zip/Archive/ZipHandler.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Archive/ZipHandlerOut.cpp"
-          - "Core/Archive/p7zip/CPP/7zip/Archive/ArchiveExports.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/BrotliDecoder.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/BrotliEncoder.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/BrotliRegister.cpp"
@@ -120,7 +119,6 @@ targets:
           - "Core/Archive/p7zip/CPP/7zip/Compress/XpressDecoder.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/LzmsDecoder.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/LzxDecoder.cpp"
-          - "Core/Archive/p7zip/CPP/7zip/Compress/PpmdEncoder.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Compress/PpmdZip.cpp"
     dependencies:
       - package: ZIPFoundation
