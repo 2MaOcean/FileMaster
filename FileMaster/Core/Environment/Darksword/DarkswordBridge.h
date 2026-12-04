@@ -36,6 +36,10 @@ typedef void (^DarkswordProgressBlock)(double progress);
 /// Documents/kernelcache 是否已存在（导入/内置拷贝/历史下载）
 + (BOOL)hasKernelcacheFile;
 
+/// 内核缓存注入（失败时可用内置资源强制覆盖重试）
++ (BOOL)provideOfflineKernelcache;
++ (BOOL)provideOfflineKernelcacheWithForce:(BOOL)force;
+
 /// 第二段（可选）：换用 launchd ucred 提权为 root（需先 attemptHybrid 成功）。
 /// 返回码：0 成功；-1 失败。
 + (NSInteger)elevateToRoot;
