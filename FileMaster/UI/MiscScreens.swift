@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct FavoritesView: View {
     @EnvironmentObject var appState: AppState
@@ -34,6 +35,7 @@ struct FavoritesView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var appState: AppState
+    @State private var hasKC = DarkswordBridge.hasKernelcacheFile()
 
     private var appVersion: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -87,6 +89,29 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("设置")
+        .fileImporter(
+            isPresented: $showKCImporter,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let src = urls.first else { return }
+            let secured = src.startAccessingSecurityScopedResource()
+            defer { if secured { src.stopAccessingSecurityScopedResource() } }
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let dst = docs.appendingPathComponent("kernelcache")
+            try? FileManager.default.removeItem(at: dst)
+            do {
+                try FileManager.default.copyItem(at: src, to: dst)
+                // 清掉旧偏移缓存，强制用新缓存重新解析
+                let d = UserDefaults.standard
+                for k in d.dictionaryRepresentation().keys where k.hasPrefix("lara.") {
+                    d.removeObject(forKey: k)
+                }
+                hasKC = true
+            } catch {
+                // 拷贝失败保持原状态
+            }
+        }
         .confirmationDialog(
             "在你自己的设备上尝试 Darksword 内核提权？",
             isPresented: $appState.showDarkswordConfirm,
@@ -122,6 +147,22 @@ struct SettingsView: View {
                 }
                 .padding(.vertical, 2)
             } else if appState.privilege == .sandbox {
+                kernelcacheRows
+
+                Button {
+                    appState.showDarkswordConfirm = true
+                } label: {
+                    Label(
+                        appState.darkswordPhase == .failed ? "重新尝试（混合模式）" : "进入混合模式（解除沙盒）",
+                        systemImage: "bolt.shield"
+                    )
+                }
+                .disabled(!supported)
+
+                Text("第一段：运行公开内核利用（来源 opa334/darksword-kexploit、rooootdev/lara，AGPL-3.0）并解除本进程沙盒。成功后即为混合模式：无沙盒 + 保持应用身份，用户域（应用包 / 数据容器 / /var/mobile）可读可写。仅用于你本人拥有并同意操作的设备。")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            } else if appState.darkswordPhase == .hybrid {
                 Button {
                     appState.showDarkswordConfirm = true
                 } label: {
@@ -165,6 +206,29 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    // MARK: - 内核缓存（离线提权）
+
+    @State private var showKCImporter = false
+
+    @ViewBuilder
+    private var kernelcacheRows: some View {
+        HStack {
+            Image(systemName: hasKC ? "checkmark.circle" : "arrow.down.circle")
+                .foregroundColor(hasKC ? .green : .secondary)
+            Text(hasKC ? "内核缓存已就绪（离线可用）" : "无本地内核缓存：将尝试联网下载")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        }
+        Button {
+            showKCImporter = true
+        } label: {
+            Label("导入内核缓存（kernelcache 文件）", systemImage: "square.and.arrow.down")
+        }
+        Text("本版本已内置 iPad10（iPad13,18/19，iOS 18.5）缓存。其他设备：电脑访问 ipsw.me 下载对应固件，提取 kernelcache 后经文件 App / 此按钮导入。")
+            .font(.caption2)
+            .foregroundColor(.secondary)
     }
 
     // MARK: - 提权后已解锁的现有功能

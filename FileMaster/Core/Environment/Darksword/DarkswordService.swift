@@ -78,10 +78,11 @@ enum DarkswordService {
             switch code {
             case 10:  outcome = .alreadyRoot
             case 0:   outcome = .hybrid
-            case -1:  outcome = .failed("内核缓存下载/解析失败（需要网络，首次运行约几十 MB）")
+            case -1:  outcome = .failed("内核缓存下载失败（无内置缓存且网络不可用；可在设置页导入内核缓存文件）")
             case -2:  outcome = .failed("exploit 失败（该版本/设备上竞态未命中）")
             case -3:  outcome = .failed("未能定位自身 proc")
             case -4:  outcome = .partial
+            case -5:  outcome = .failed("内置内核缓存与当前设备/系统不匹配，请导入正确版本的 kernelcache")
             default:  outcome = .failed("未知结果：\(code)")
             }
             DispatchQueue.main.async { completion(outcome) }

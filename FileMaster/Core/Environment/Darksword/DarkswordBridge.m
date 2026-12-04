@@ -8,6 +8,7 @@
 //
 
 #import "DarkswordBridge.h"
+#import <sys/sysctl.h>
 #import "darksword.h"
 #import "offsets.h"
 #import "utils.h"
@@ -67,10 +68,11 @@ static void bridge_progress_trampoline(double progress) {
     init_offsets();
     offsets_init();
 
-    // 2) 内核缓存：无缓存则联网下载当前设备的，再用 XPF 解析出
-    //    kernproc / allproc / proc_ro / ucred 等偏移并缓存到 UserDefaults
+    // 2) 内核缓存：优先 App 内置/用户导入（Documents/kernelcache），
+    //    都没有才联网下载；之后 XPF 解析出 kernproc / allproc 等偏移
+    BOOL offline = [self provideOfflineKernelcache];
     if (!dlkcache()) {
-        return -1;
+        return offline ? -5 : -1;
     }
 
     // 3) DarkSword 内核利用：ICMPv6 PCB 竞态 → 内核读写原语 + self proc
@@ -95,6 +97,55 @@ static void bridge_progress_trampoline(double progress) {
 }
 
 @end
+
++ (BOOL)provideOfflineKernelcache {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *dst = [docs stringByAppendingPathComponent:@"kernelcache"];
+    if ([fm fileExistsAtPath:dst]) return YES; // 已有（导入或历史下载）
+
+    // 设备标识：hw.machine（如 iPad13,18）+ kern.osversion（如 22F76）
+    char buf[128] = {0};
+    size_t sz = sizeof(buf) - 1;
+    NSString *machine = @"", *build = @"";
+    if (sysctlbyname("hw.machine", buf, &sz, NULL, 0) == 0) machine = [NSString stringWithUTF8String:buf];
+    sz = sizeof(buf) - 1;
+    if (sysctlbyname("kern.osversion", buf, &sz, NULL, 0) == 0) build = [NSString stringWithUTF8String:buf];
+
+    NSURL *pick = nil;
+    // 1) 精确匹配 kernelcache_<machine>_<build>
+    pick = [[NSBundle mainBundle] URLForResource:
+            [NSString stringWithFormat:@"kernelcache_%@_%@", machine, build]
+                                   withExtension:nil];
+    // 2) 机型前缀匹配 kernelcache_<machine>_
+    if (!pick) {
+        NSArray *all = [[NSBundle mainBundle] URLsForResourcesWithExtension:nil subdirectory:nil];
+        NSString *mprefix = [NSString stringWithFormat:@"kernelcache_%@_", machine];
+        for (NSURL *u in all) {
+            if ([[u lastPathComponent] hasPrefix:mprefix]) { pick = u; break; }
+        }
+    }
+    // 3) 兜底：唯一内置缓存（XPF 解析不匹配会安全失败，不会 panic）
+    if (!pick) {
+        NSArray *all = [[NSBundle mainBundle] URLsForResourcesWithExtension:nil subdirectory:nil];
+        NSMutableArray *kcs = [NSMutableArray array];
+        for (NSURL *u in all) {
+            if ([[u lastPathComponent] hasPrefix:@"kernelcache_"]) [kcs addObject:u];
+        }
+        if (kcs.count == 1) pick = kcs.firstObject;
+    }
+    if (!pick) return NO; // 无离线缓存，走原有联网下载
+
+    NSError *err = nil;
+    if (![fm copyItemAtURL:pick toURL:[NSURL fileURLWithPath:dst] error:&err]) {
+        if (![fm fileExistsAtPath:dst]) {
+            printf("(offs) offline kernelcache copy failed: %s\n", err.localizedDescription.UTF8String);
+            return NO;
+        }
+    }
+    printf("(offs) using bundled kernelcache (%s)\n", pick.lastPathComponent.UTF8String);
+    return YES;
+}
 
 // MARK: - App 砸壳
 

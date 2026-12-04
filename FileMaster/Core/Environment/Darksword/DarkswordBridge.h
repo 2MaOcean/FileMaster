@@ -22,6 +22,7 @@ typedef void (^DarkswordProgressBlock)(double progress);
 
 /// 第一段（混合模式）：offsets → kernelcache → exploit → 越沙盒。
 /// 成功后本进程无沙盒限制（保持 mobile 身份），用户域全盘读写。
+/// 内核缓存来源优先级：Documents/kernelcache（导入/内置拷贝）→ 联网下载。
 /// 返回码：
 ///   10  已处于无沙盒/root 环境，无需重复
 ///    0  混合模式就绪（内核读写 + 沙盒解除）
@@ -29,7 +30,11 @@ typedef void (^DarkswordProgressBlock)(double progress);
 ///   -2  exploit 本体失败
 ///   -3  未能定位自身 proc
 ///   -4  沙盒解除失败（内核读写仍可用）
+///   -5  内置内核缓存解析失败（与当前设备/系统不匹配）
 + (NSInteger)attemptHybrid;
+
+/// Documents/kernelcache 是否已存在（导入/内置拷贝/历史下载）
++ (BOOL)hasKernelcacheFile;
 
 /// 第二段（可选）：换用 launchd ucred 提权为 root（需先 attemptHybrid 成功）。
 /// 返回码：0 成功；-1 失败。

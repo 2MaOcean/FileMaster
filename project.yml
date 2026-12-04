@@ -27,6 +27,9 @@ targets:
     type: application
     platform: iOS
     sources:
+      # 内置内核缓存（Darksword 离线提权，按 hw.machine 匹配）
+      - path: FileMaster/Resources/KernelCache
+        buildPhase: resources
       - path: FileMaster
         excludes:
           # 预编译 dylib 由 dependencies.framework 负责链接与嵌入，避免重复拷贝
