@@ -32,8 +32,8 @@ targets:
           # 预编译 dylib 由 dependencies.framework 负责链接与嵌入，避免重复拷贝
           - "Core/Environment/Darksword/larakit/lib/**"
           # p7zip（RAR/7z 解码）：只保留 7z/Rar 家族与桥接，其余不编译
-          - "Core/Archive/p7zip/C/7zMain.c"
-          - "Core/Archive/p7zip/C/LzmaUtil.c"
+          - "Core/Archive/p7zip/C/Util/7z/7zMain.c"
+          - "Core/Archive/p7zip/C/Util/Lzma/LzmaUtil.c"
           - "Core/Archive/p7zip/C/brotli/**"
           - "Core/Archive/p7zip/C/lzham_codec/**"
           - "Core/Archive/p7zip/C/lizard/**"
