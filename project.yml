@@ -40,6 +40,7 @@ targets:
           - "Core/Archive/p7zip/C/xxhash/**"
           - "Core/Archive/p7zip/C/fast-lzma2/**"
           - "Core/Archive/p7zip/CPP/7zip/UI/**"
+          - "Core/Archive/p7zip/CPP/Windows/Control/**"
           - "Core/Archive/p7zip/CPP/7zip/Bundles/**"
           - "Core/Archive/p7zip/CPP/7zip/Archive/DllExports.cpp"
           - "Core/Archive/p7zip/CPP/7zip/Archive/DllExports2.cpp"

@@ -11,9 +11,10 @@
 #include <grp.h>
 #include <pwd.h>
 
-// for major minor
-// BSD: <sys/types.h>
+// for major minor (glibc/Linux only; BSD & Apple put them in sys/types.h)
+#if defined(__linux__) && !defined(__APPLE__)
 #include <sys/sysmacros.h>
+#endif
 
 #endif
 
