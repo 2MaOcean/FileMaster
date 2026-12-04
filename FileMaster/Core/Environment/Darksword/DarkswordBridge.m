@@ -77,6 +77,10 @@ static void bridge_progress_trampoline(double progress) {
     return pick;
 }
 
++ (BOOL)hasKernelcacheFile {
+    return [[NSFileManager defaultManager] fileExistsAtPath:[self kernelcachePath]];
+}
+
 + (NSString *)kernelcachePath {
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     return [docs stringByAppendingPathComponent:@"kernelcache"];
