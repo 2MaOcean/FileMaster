@@ -51,13 +51,15 @@ static void bridge_progress_trampoline(double progress) {
     if (sysctlbyname("kern.osversion", buf, &sz, NULL, 0) == 0) build = [NSString stringWithUTF8String:buf];
 
     NSBundle *bundle = [NSBundle mainBundle];
-    // 1) 精确匹配 kernelcache_<machine>_<build>
+    // 资源统一用 .img4 扩展名（无扩展名大文件会触发部分侧载工具
+    // 的 CodeResources 处理异常，导致安装后启动即崩）。
+    // 1) 精确匹配 kernelcache_<machine>_<build>.img4
     NSURL *pick = [bundle URLForResource:
                    [NSString stringWithFormat:@"kernelcache_%@_%@", machine, build]
-                                          withExtension:nil];
-    // 2) 机型前缀匹配 kernelcache_<machine>_
+                                          withExtension:@"img4"];
+    // 2) 机型前缀匹配 kernelcache_<machine>_*.img4
     if (!pick) {
-        NSArray *all = [bundle URLsForResourcesWithExtension:nil subdirectory:nil];
+        NSArray *all = [bundle URLsForResourcesWithExtension:@"img4" subdirectory:nil];
         NSString *mprefix = [NSString stringWithFormat:@"kernelcache_%@_", machine];
         for (NSURL *u in all) {
             if ([[u lastPathComponent] hasPrefix:mprefix]) { pick = u; break; }
@@ -65,7 +67,7 @@ static void bridge_progress_trampoline(double progress) {
     }
     // 3) 兜底：唯一内置缓存（XPF 解析不匹配会安全失败，不会 panic）
     if (!pick) {
-        NSArray *all = [bundle URLsForResourcesWithExtension:nil subdirectory:nil];
+        NSArray *all = [bundle URLsForResourcesWithExtension:@"img4" subdirectory:nil];
         NSMutableArray *kcs = [NSMutableArray array];
         for (NSURL *u in all) {
             if ([[u lastPathComponent] hasPrefix:@"kernelcache_"]) [kcs addObject:u];

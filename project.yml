@@ -147,7 +147,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.filemaster.app
         PRODUCT_NAME: FileMaster
-        MARKETING_VERSION: "0.7.1"
+        MARKETING_VERSION: "0.7.4"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_OBJC_BRIDGING_HEADER: FileMaster/FileMaster-Bridging-Header.h
         # lara kexploit 的运行时依赖：dylib 以文件路径直接链接（install_name 为
